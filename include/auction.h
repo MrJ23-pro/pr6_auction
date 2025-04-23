@@ -1,0 +1,26 @@
+#ifndef AUCTION_H
+#define AUCTION_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <time.h>
+
+// Structure représentant une vente aux enchères
+
+typedef struct {
+    uint32_t numero_vente;           // Numéro unique de la vente
+    uint16_t id_superviseur;         // ID du pair superviseur de la vente
+    uint32_t prix_initial;           // Prix initial de la vente
+    uint32_t prix_courant;           // Prix actuel de l'enchère
+    uint16_t id_meilleur_encherisseur; // ID du meilleur enchérisseur actuel
+    bool active;                     // État de la vente (en cours/terminée)
+    time_t derniere_activite;        // Timestamp de la dernière activité
+    int duree_expiration;            // Durée maximale sans nouvelle enchère (secondes)
+} Auction;
+
+// Prototypes des fonctions de gestion d'une vente aux enchères
+void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration);
+bool handel_auction_bid(Auction* auction, uint16_t id_encherisseur, uint32_t prix_enchere, time_t temps_actuel);
+void end_auction(Auction* auction);
+
+#endif // AUCTION_H
