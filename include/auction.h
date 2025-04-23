@@ -22,5 +22,7 @@ typedef struct {
 void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration);
 bool handel_auction_bid(Auction* auction, uint16_t id_encherisseur, uint32_t prix_enchere, time_t temps_actuel);
 void end_auction(Auction* auction);
+// Prototype pour la diffusion du début de vente
+void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial);
 
 #endif // AUCTION_H
