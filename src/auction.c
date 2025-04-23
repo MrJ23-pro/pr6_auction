@@ -129,7 +129,6 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
 
 
 
-
 // Diffuse le début d'une vente aux enchères en multicast (CODE 8)
 void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
     // Génère le numéro unique NUMV (ID superviseur sur 16 bits + compteur local sur 16 bits)
@@ -160,7 +159,7 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
     }
 
     // Option : autoriser la multidiffusion sur toutes les interfaces
-    int hop = 1; // Limite de portée (TTL pour IPv6)
+    int hop = 1; // Limite de portée (L pour IPv6)
     setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
 
     // Envoie le message en multicast
