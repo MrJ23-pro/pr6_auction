@@ -6,7 +6,7 @@ void peerlist_init(PeerList *plist) {
     plist->count = 0;
 }
 
-// Initialise un Peer avec id, ip, port, pubkey optionnelle
+// Initialise un Peer avec id, ip, port, pubkey optionnelle ( a utiliser dans le sprint 3)
 void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const unsigned char *pubkey) {
     p->id = id;
     p->ip = ip;
@@ -28,4 +28,9 @@ Peer *peerlist_find_by_id(PeerList *plist, uint32_t id) {
         if (plist->peers[i].id == id) return &plist->peers[i];
     }
     return NULL;
+}
+
+// Initialise le pair local à partir de l'ID, IP et port
+void create_local_peer(Peer *local, uint32_t id, struct in6_addr ip, uint16_t port) {
+    peer_init(local, id, ip, port, NULL);
 }
