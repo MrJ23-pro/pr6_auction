@@ -25,7 +25,12 @@ void end_auction(Auction* auction);
 // Prototype pour la diffusion du début de vente
 void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial);
 
-// Traite une enchère reçue (CODE 9)
+// Accès aux ventes actives pour les tests
+extern Auction ventes_actives[];
+extern int nb_ventes_actives;
+// Fonctions utilitaires pour les tests
+void write_uint16_be(uint16_t val, unsigned char *buf);
+void write_uint32_be(uint32_t val, unsigned char *buf);
 void handle_incoming_bid(const unsigned char *msg, size_t msg_len);
 
 #endif // AUCTION_H

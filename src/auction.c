@@ -37,8 +37,8 @@ int mode_verbeux;          // 0: silencieux, 1: verbeux  pour debugger
  * nb_ventes_actives : nombre de ventes actives en cours.
  */
 static uint32_t compteur_ventes = 0; // Compteur interne pour générer des numéros uniques
-static Auction ventes_actives[MAX_AUCTIONS];
-static int nb_ventes_actives = 0;
+Auction ventes_actives[MAX_AUCTIONS];
+int nb_ventes_actives = 0;
 
 /**
  * Fonction utilitaire pour ajouter une vente à la liste des ventes actives.
@@ -54,13 +54,13 @@ static int ajouter_vente(Auction* vente) {
 }
 
 // Convertit un uint32_t en big-endian (réseau)
-static void write_uint32_be(uint32_t val, unsigned char *buf) {
+void write_uint32_be(uint32_t val, unsigned char *buf) {
     uint32_t net_val = htonl(val);
     memcpy(buf, &net_val, sizeof(net_val));
 }
 
 // Convertit un uint16_t en big-endian (réseau)
-static void write_uint16_be(uint16_t val, unsigned char *buf) {
+void write_uint16_be(uint16_t val, unsigned char *buf) {
     uint16_t net_val = htons(val);
     memcpy(buf, &net_val, sizeof(net_val));
 }
@@ -177,9 +177,6 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
         printf("[INFO] Diffusion CODE8 : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_superviseur, prix_initial);
     }
 }
-
-
-
 
 // Traite une enchère reçue (CODE 9)
 void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
