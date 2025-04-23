@@ -178,3 +178,98 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
     }
 }
 
+
+
+
+// Traite une enchère reçue (CODE 9)
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
+    if (!msg || msg_len < 11) return; // 1+2+4+4 = 11 octets minimum
+    if (msg[0] != 9) return; // Vérifie que c'est bien un message CODE 9
+
+    // Extraction des champs
+    uint16_t id_encherisseur;
+    uint32_t numv, prix;
+    memcpy(&id_encherisseur, msg+1, 2);
+    memcpy(&numv, msg+3, 4);
+    memcpy(&prix, msg+7, 4);
+    id_encherisseur = ntohs(id_encherisseur);
+    numv = ntohl(numv);
+    prix = ntohl(prix);
+
+    // Recherche de la vente active correspondante
+    Auction* vente = NULL;
+    for (int i = 0; i < nb_ventes_actives; ++i) {
+        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].active) {
+            vente = &ventes_actives[i];
+            break;
+        }
+    }
+
+    // Prépare le buffer de réponse (CODE 10, 14, 15)
+    unsigned char rep[1+2+4+4];
+    rep[1] = msg[1]; rep[2] = msg[2]; // ID
+    rep[3] = msg[3]; rep[4] = msg[4]; rep[5] = msg[5]; rep[6] = msg[6]; // NUMV
+    rep[7] = msg[7]; rep[8] = msg[8]; rep[9] = msg[9]; rep[10] = msg[10]; // PRIX
+
+    // Cas : vente non trouvée ou inactive
+    if (!vente) {
+        rep[0] = 15; // CODE 15 : enchère invalide
+        goto diffuse_rep;
+    }
+
+    // Cas : prix proposé <= prix courant
+    if (prix <= vente->prix_courant) {
+        rep[0] = 15; // CODE 15 : enchère invalide
+        goto diffuse_rep;
+    }
+
+    // Cas : enchère concurrente (déjà en cours de traitement)
+    // Ici, on suppose qu'on n'a pas de mécanisme de verrou, donc on simule simplement
+    if (vente->id_meilleur_encherisseur != 0 && prix == vente->prix_courant) {
+        rep[0] = 14; // CODE 14 : enchère concurrente
+        goto diffuse_rep;
+    }
+
+    // Cas : enchère acceptée
+    vente->prix_courant = prix;
+    vente->id_meilleur_encherisseur = id_encherisseur;
+    vente->derniere_activite = time(NULL);
+    rep[0] = 10; // CODE 10 : enchère acceptée
+
+    if (mode_verbeux) {
+        printf("[INFO] Enchère acceptée : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);
+    }
+    goto diffuse_rep;
+
+diffuse_rep:
+    // Prépare l'adresse de multidiffusion IPv6
+    struct sockaddr_in6 addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin6_family = AF_INET6;
+    addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
+
+    int sock = socket(AF_INET6, SOCK_DGRAM, 0);
+    if (sock < 0) {
+        if (mode_verbeux)
+            perror("[ERREUR] Création socket UDP (bid)");
+        return;
+    }
+    int hop = 1;
+    setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
+    int sent = sendto(sock, rep, sizeof(rep), 0, (struct sockaddr*)&addr, sizeof(addr));
+    if (sent != sizeof(rep) && mode_verbeux) {
+        perror("[ERREUR] Échec envoi réponse enchère");
+    }
+    close(sock);
+
+    if (mode_verbeux) {
+        if (rep[0] == 10)
+            printf("[INFO] CODE10 envoyé (enchère acceptée)\n");
+        else if (rep[0] == 14)
+            printf("[INFO] CODE14 envoyé (enchère concurrente)\n");
+        else if (rep[0] == 15)
+            printf("[INFO] CODE15 envoyé (enchère invalide)\n");
+    }
+}
+

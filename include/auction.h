@@ -25,4 +25,7 @@ void end_auction(Auction* auction);
 // Prototype pour la diffusion du début de vente
 void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial);
 
+// Traite une enchère reçue (CODE 9)
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len);
+
 #endif // AUCTION_H
