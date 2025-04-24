@@ -1,4 +1,4 @@
-#include "peer.h"
+#include "../include/peer.h"
 #include <string.h>
 
 // Initialise une PeerList vide

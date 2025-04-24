@@ -21,7 +21,11 @@ typedef struct {
     int count;
 } PeerList;
 
-// Initialise un pair local à partir de l'ID, IP et port
+// Fonctions de gestion des pairs
+void peerlist_init(PeerList *plist);
+void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const unsigned char *pubkey);
+int peerlist_add(PeerList *plist, const Peer *p);
+Peer *peerlist_find_by_id(PeerList *plist, uint32_t id);
 void create_local_peer(Peer *local, uint32_t id, struct in6_addr ip, uint16_t port);
 
 #endif // PEER_H
