@@ -24,6 +24,7 @@ bool handel_auction_bid(Auction* auction, uint16_t id_encherisseur, uint32_t pri
 void end_auction(Auction* auction);
 // Prototype pour la diffusion du début de vente
 void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial);
+void broadcast_bid(uint16_t id_encherisseur, uint32_t numv, uint32_t prix);
 
 // Accès aux ventes actives pour les tests
 extern Auction ventes_actives[];

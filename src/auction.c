@@ -178,6 +178,20 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
     }
 }
 
+// Diffuse une enchère (CODE 9) sur le réseau
+#include "network.h"
+void broadcast_bid(uint16_t id_encherisseur, uint32_t numv, uint32_t prix) {
+    unsigned char msg[1+2+4+4];
+    msg[0] = 9;
+    write_uint16_be(id_encherisseur, msg+1);
+    write_uint32_be(numv, msg+3);
+    write_uint32_be(prix, msg+7);
+    send_multicast(create_multicast_socket(ENCHERES_IPV6, ENCHERES_PORT), msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    if (mode_verbeux) {
+        printf("[INFO] BID envoyé : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);
+    }
+}
+
 // Traite une enchère reçue (CODE 9)
 void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     if (!msg || msg_len < 11) return; // 1+2+4+4 = 11 octets minimum
