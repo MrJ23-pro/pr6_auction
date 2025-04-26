@@ -4,25 +4,41 @@
 #include <string.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <assert.h>
+
 
 // CODE 3 : Envoi d'une demande de découverte (multicast)
 void handle_code3_discovery(int sockfd, struct sockaddr_in6 *mcast_addr, uint32_t local_id, uint16_t local_port)
 {
     Message msg = {0};
+    assert(mcast_addr != NULL);
     msg.code = 3;
-    msg.id = local_id;
+    msg.id = htonl(local_id);
     msg.port = htons(local_port);
-    sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)mcast_addr, sizeof(*mcast_addr));
+    ssize_t sent = sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)mcast_addr, sizeof(*mcast_addr));
+    if (sent != sizeof(msg)) {
+        extern int mode_verbeux;
+        if (mode_verbeux) perror("[ERREUR] sendto (CODE 3)");
+    }
 }
 
 // CODE 4 : Réponse à une découverte (unicast)
 void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t local_id, uint16_t local_port)
 {
     Message msg = {0};
+    assert(dest_addr != NULL);
     msg.code = 4;
-    msg.id = local_id;
+    msg.id = htonl(local_id);
     msg.port = htons(local_port);
-    sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)dest_addr, sizeof(*dest_addr));
+    ssize_t sent = sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)dest_addr, sizeof(*dest_addr));
+    if (sent != sizeof(msg)) {
+        extern int mode_verbeux;
+        if (mode_verbeux) perror("[ERREUR] sendto (CODE 4)");
+    }
 }
 
 // CODE 5 : Ajout d'un pair à la PeerList (intégration via TCP)

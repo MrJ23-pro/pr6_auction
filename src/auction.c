@@ -7,9 +7,6 @@
 #include <time.h>
 #include <stdbool.h>
 
-
-
-
 /**
  * Définition des constantes pour le nombre maximum de ventes et l'adresse de multidiffusion.
  * MAX_AUCTIONS : nombre maximum de ventes actives pouvant être gérées simultanément.
@@ -19,16 +16,16 @@
 /// ATTENTION NORMALEMTN ON PEUT PAS ETRE EN ACCORD ON PEUT FACILEMENT CHANGER
 // OBLIGER DE CHANGER ÇA
 #define MAX_AUCTIONS 8
-#define ENCHERES_IPV6 "ff15::1"   // Exemple d'adresse de multidiffusion
-#define ENCHERES_PORT 12345        // Exemple de port
+#define ENCHERES_IPV6 "ff15::1" // Exemple d'adresse de multidiffusion
+#define ENCHERES_PORT 12345     // Exemple de port
 
 /**
  * Définition des variables globales.
  * mon_id : identifiant unique du superviseur, à définir dans le code principal.
  * mode_verbeux : mode de fonctionnement, 0 pour silencieux, 1 pour verbeux.
  */
-extern uint16_t mon_id;           // À définir dans le code principal
-int mode_verbeux;          // 0: silencieux, 1: verbeux  pour debugger 
+extern uint16_t mon_id; // À définir dans le code principal
+int mode_verbeux;       // 0: silencieux, 1: verbeux  pour debugger
 
 /**
  * Définition des variables statiques pour gérer les ventes.
@@ -45,28 +42,33 @@ int nb_ventes_actives = 0;
  *  vente : structure Auction représentant la vente à ajouter.
  * return 0 si l'ajout est réussi, -1 si le nombre maximum de ventes est atteint.
  */
-static int ajouter_vente(Auction* vente) {
+static int ajouter_vente(Auction *vente)
+{
     // Vérification si le nombre maximum de ventes est atteint
-    if (nb_ventes_actives >= MAX_AUCTIONS) return -1;
+    if (nb_ventes_actives >= MAX_AUCTIONS)
+        return -1;
     // Ajout de la vente au tableau des ventes actives
     ventes_actives[nb_ventes_actives++] = *vente;
     return 0;
 }
 
 // Convertit un uint32_t en big-endian (réseau)
-void write_uint32_be(uint32_t val, unsigned char *buf) {
+void write_uint32_be(uint32_t val, unsigned char *buf)
+{
     uint32_t net_val = htonl(val);
     memcpy(buf, &net_val, sizeof(net_val));
 }
 
 // Convertit un uint16_t en big-endian (réseau)
-void write_uint16_be(uint16_t val, unsigned char *buf) {
+void write_uint16_be(uint16_t val, unsigned char *buf)
+{
     uint16_t net_val = htons(val);
     memcpy(buf, &net_val, sizeof(net_val));
 }
 
 // Démarre une vente aux enchères
-void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration) {
+void start_auction(Auction *auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration)
+{
     // Génère le numéro unique de la vente
     compteur_ventes++;
     uint32_t numv = ((uint32_t)id_superviseur << 16) | (compteur_ventes & 0xFFFF);
@@ -82,7 +84,8 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
     auction->duree_expiration = duree_expiration;
 
     // Ajoute la vente à la liste des ventes actives
-    if (ajouter_vente(auction) != 0) {
+    if (ajouter_vente(auction) != 0)
+    {
         // Erreur si trop de ventes actives
         if (mode_verbeux)
             fprintf(stderr, "[ERREUR] Nombre maximal de ventes atteintes.\n");
@@ -90,11 +93,11 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
     }
 
     // Prépare le message de création de vente (CODE=8)
-    unsigned char msg[1+2+4+4];
-    msg[0] = 8; // CODE
-    write_uint16_be(id_superviseur, msg+1); // ID
-    write_uint32_be(numv, msg+3);           // NUMV
-    write_uint32_be(prix_initial, msg+7);   // PRIX
+    unsigned char msg[1 + 2 + 4 + 4];
+    msg[0] = 8;                               // CODE
+    write_uint16_be(id_superviseur, msg + 1); // ID
+    write_uint32_be(numv, msg + 3);           // NUMV
+    write_uint32_be(prix_initial, msg + 7);   // PRIX
 
     // Prépare l'adresse de multidiffusion IPv6
     struct sockaddr_in6 addr;
@@ -105,15 +108,17 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
 
     // Crée une socket UDP IPv6
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
-    if (sock < 0) {
+    if (sock < 0)
+    {
         if (mode_verbeux)
             perror("[ERREUR] Création socket UDP");
         return;
     }
 
     // Envoie le message sur le réseau
-    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr*)&addr, sizeof(addr));
-    if (sent != sizeof(msg)) {
+    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
+    if (sent != sizeof(msg))
+    {
         if (mode_verbeux)
             perror("[ERREUR] Échec multidiffusion vente");
         close(sock);
@@ -122,15 +127,15 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
     close(sock);
 
     // Affiche un message si le mode verbeux est activé
-    if (mode_verbeux) {
+    if (mode_verbeux)
+    {
         printf("[INFO] Vente créée : NUMV=%u, ID superviseur=%u, prix initial=%u\n", numv, id_superviseur, prix_initial);
     }
 }
 
-
-
 // Diffuse le début d'une vente aux enchères en multicast (CODE 8)
-void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
+void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial)
+{
     // Génère le numéro unique NUMV (ID superviseur sur 16 bits + compteur local sur 16 bits)
     static uint32_t cpt = 0; // Compteur interne statique propre à la fonction
     cpt++;
@@ -138,7 +143,7 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
 
     // Prépare le message CODE 8 : | CODE | ID | NUMV | PRIX |
     unsigned char msg[1 + 2 + 4 + 4];
-    msg[0] = 8; // CODE
+    msg[0] = 8;                               // CODE
     write_uint16_be(id_superviseur, msg + 1); // ID (2 octets)
     write_uint32_be(numv, msg + 3);           // NUMV (4 octets)
     write_uint32_be(prix_initial, msg + 7);   // PRIX (4 octets)
@@ -152,7 +157,8 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
 
     // Crée la socket UDP IPv6
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
-    if (sock < 0) {
+    if (sock < 0)
+    {
         if (mode_verbeux)
             perror("[ERREUR] Création socket UDP");
         return;
@@ -163,8 +169,9 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
     setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
 
     // Envoie le message en multicast
-    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr*)&addr, sizeof(addr));
-    if (sent != sizeof(msg)) {
+    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
+    if (sent != sizeof(msg))
+    {
         if (mode_verbeux)
             perror("[ERREUR] Échec envoi multicast vente");
         close(sock);
@@ -173,70 +180,102 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial) {
     close(sock);
 
     // Mode verbeux : affiche les détails de l'envoi
-    if (mode_verbeux) {
+    if (mode_verbeux)
+    {
         printf("[INFO] Diffusion CODE8 : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_superviseur, prix_initial);
     }
 }
 
 // Diffuse une enchère (CODE 9) sur le réseau
 #include "network.h"
-void broadcast_bid(uint16_t id_encherisseur, uint32_t numv, uint32_t prix) {
-    unsigned char msg[1+2+4+4];
+void broadcast_bid(uint16_t id_encherisseur, uint32_t numv, uint32_t prix)
+{
+    unsigned char msg[1 + 2 + 4 + 4];
     msg[0] = 9;
-    write_uint16_be(id_encherisseur, msg+1);
-    write_uint32_be(numv, msg+3);
-    write_uint32_be(prix, msg+7);
+    write_uint16_be(id_encherisseur, msg + 1);
+    write_uint32_be(numv, msg + 3);
+    write_uint32_be(prix, msg + 7);
     send_multicast(create_multicast_socket(ENCHERES_IPV6, ENCHERES_PORT), msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
-    if (mode_verbeux) {
+    if (mode_verbeux)
+    {
         printf("[INFO] BID envoyé : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);
     }
 }
 
 // Traite une enchère reçue (CODE 9)
-void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
-    if (!msg || msg_len < 11) return; // 1+2+4+4 = 11 octets minimum
-    if (msg[0] != 9) return; // Vérifie que c'est bien un message CODE 9
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len)
+{
+    if (!msg || msg_len < 11)
+        return; // 1+2+4+4 = 11 octets minimum
+    if (msg[0] != 9)
+        return; // Vérifie que c'est bien un message CODE 9
 
     // Extraction des champs
     uint16_t id_encherisseur;
     uint32_t numv, prix;
-    memcpy(&id_encherisseur, msg+1, 2);
-    memcpy(&numv, msg+3, 4);
-    memcpy(&prix, msg+7, 4);
+    memcpy(&id_encherisseur, msg + 1, 2);
+    memcpy(&numv, msg + 3, 4);
+    memcpy(&prix, msg + 7, 4);
     id_encherisseur = ntohs(id_encherisseur);
     numv = ntohl(numv);
     prix = ntohl(prix);
 
+    // DEBUG : Affiche toutes les ventes actives
+    if (mode_verbeux) {
+        printf("[DEBUG] Ventes actives (%d):\n", nb_ventes_actives);
+        for (int i = 0; i < nb_ventes_actives; ++i) {
+            printf("  [%d] NUMV=%u | active=%d | prix_courant=%u | id_superviseur=%u\n",
+                i, ventes_actives[i].numero_vente, ventes_actives[i].active,
+                ventes_actives[i].prix_courant, ventes_actives[i].id_superviseur);
+        }
+        printf("[DEBUG] BID reçu : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);
+    }
+
     // Recherche de la vente active correspondante
-    Auction* vente = NULL;
-    for (int i = 0; i < nb_ventes_actives; ++i) {
-        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].active) {
+    Auction *vente = NULL;
+    for (int i = 0; i < nb_ventes_actives; ++i)
+    {
+        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].active)
+        {
             vente = &ventes_actives[i];
             break;
         }
     }
+    if (!vente && mode_verbeux) {
+        printf("[DEBUG] Aucun match pour NUMV=%u dans les ventes actives.\n", numv);
+    }
 
     // Prépare le buffer de réponse (CODE 10, 14, 15)
-    unsigned char rep[1+2+4+4];
-    rep[1] = msg[1]; rep[2] = msg[2]; // ID
-    rep[3] = msg[3]; rep[4] = msg[4]; rep[5] = msg[5]; rep[6] = msg[6]; // NUMV
-    rep[7] = msg[7]; rep[8] = msg[8]; rep[9] = msg[9]; rep[10] = msg[10]; // PRIX
+    unsigned char rep[1 + 2 + 4 + 4];
+    rep[1] = msg[1];
+    rep[2] = msg[2]; // ID
+    rep[3] = msg[3];
+    rep[4] = msg[4];
+    rep[5] = msg[5];
+    rep[6] = msg[6]; // NUMV
+    rep[7] = msg[7];
+    rep[8] = msg[8];
+    rep[9] = msg[9];
+    rep[10] = msg[10]; // PRIX
 
     // Cas : vente non trouvée ou inactive
-    if (!vente) {
+    if (!vente)
+    {
         rep[0] = 15; // CODE 15 : enchère invalide
         goto diffuse_rep;
     }
 
     // Cas : prix proposé <= prix courant
-    if (prix <= vente->prix_courant) {
+    if (prix <= vente->prix_courant)
+    {
         rep[0] = 15; // CODE 15 : enchère invalide
         goto diffuse_rep;
     }
 
     // Cas : enchère concurrente (déjà en cours de traitement)
     // Ici, on suppose qu'on n'a pas de mécanisme de verrou, donc on simule simplement
-    if (vente->id_meilleur_encherisseur != 0 && prix == vente->prix_courant) {
+    if (vente->id_meilleur_encherisseur != 0 && prix == vente->prix_courant)
+    {
         rep[0] = 14; // CODE 14 : enchère concurrente
         goto diffuse_rep;
     }
@@ -247,7 +286,8 @@ void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     vente->derniere_activite = time(NULL);
     rep[0] = 10; // CODE 10 : enchère acceptée
 
-    if (mode_verbeux) {
+    if (mode_verbeux)
+    {
         printf("[INFO] Enchère acceptée : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);
     }
     goto diffuse_rep;
@@ -261,20 +301,23 @@ diffuse_rep:
     inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
 
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
-    if (sock < 0) {
+    if (sock < 0)
+    {
         if (mode_verbeux)
             perror("[ERREUR] Création socket UDP (bid)");
         return;
     }
     int hop = 1;
     setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
-    int sent = sendto(sock, rep, sizeof(rep), 0, (struct sockaddr*)&addr, sizeof(addr));
-    if (sent != sizeof(rep) && mode_verbeux) {
+    int sent = sendto(sock, rep, sizeof(rep), 0, (struct sockaddr *)&addr, sizeof(addr));
+    if (sent != sizeof(rep) && mode_verbeux)
+    {
         perror("[ERREUR] Échec envoi réponse enchère");
     }
     close(sock);
 
-    if (mode_verbeux) {
+    if (mode_verbeux)
+    {
         if (rep[0] == 10)
             printf("[INFO] CODE10 envoyé (enchère acceptée)\n");
         else if (rep[0] == 14)
@@ -283,4 +326,3 @@ diffuse_rep:
             printf("[INFO] CODE15 envoyé (enchère invalide)\n");
     }
 }
-
