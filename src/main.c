@@ -7,6 +7,7 @@
 #include <sys/select.h>
 #include "auction.h"
 #include "network.h"
+#include "message.h"
 
 #define MCAST_ADDR ENCHERES_IPV6
 #define MCAST_PORT ENCHERES_PORT
@@ -42,7 +43,7 @@ int main() {
         perror("join_group"); close(udp_sock); return 1;
     }
 
-    printf("Prêt. Commandes : START <prix>, BID <numv> <prix>, QUIT\n");
+    printf("Prêt. Commandes : JOIN , START <prix>, BID <numv> <prix>, QUIT\n");
 
     fd_set readfds;
     char cmd[128];
@@ -86,8 +87,16 @@ int main() {
                     printf("[RECU] Enchère concurrente (CODE 14)\n");
                 } else if (buf[0] == 15 && n >= 11) {
                     printf("[RECU] Enchère invalide (CODE 15)\n");
+                } else if (buf[0] == 3 && n >= 12) {
+                    char addr_str[INET6_ADDRSTRLEN];
+                    inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
+                    printf("[RECU] Découverte reçue (JOIN, CODE 3) depuis %s\n", addr_str);
+                } else if (buf[0] == 4 && n >= 12) {
+                    char addr_str[INET6_ADDRSTRLEN];
+                    inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
+                    printf("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
                 } else {
-                    printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
+                    printf("[RECU] Message inconnun (code=%d, len=%zd)\n", buf[0], n);
                 }
             }
         }
@@ -95,7 +104,16 @@ int main() {
         // Commande utilisateur
         if (FD_ISSET(0, &readfds)) {
             if (!fgets(cmd, sizeof(cmd), stdin)) break;
-            if (strncmp(cmd, "START", 5) == 0) {
+            if (strncmp(cmd, "JOIN", 4) == 0) {
+                printf("-> Découverte du réseau (JOIN)...\n");
+                struct sockaddr_in6 mcast_addr = {0};
+                mcast_addr.sin6_family = AF_INET6;
+                mcast_addr.sin6_port = htons(MCAST_PORT);
+                inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+                handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
+                printf("Message CODE 3 envoyé (JOIN)\n");
+                // Optionnel : écouter les réponses CODE 4 ici
+            } else if (strncmp(cmd, "START", 5) == 0) {
                 int prix = atoi(cmd+6);
                 broadcast_auction_start(udp_sock, mon_id, prix);
                 printf("[ENVOYE] START envoyé\n");
