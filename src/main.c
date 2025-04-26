@@ -12,37 +12,27 @@
 #define MCAST_PORT 12345
 #include "network.h"
 #include "auction.h"
+#include <sys/select.h>
+#include <sys/time.h>
+#include <unistd.h>
 
-int main(int argc, char* argv[]) {
+int main() {
     char cmd[CMD_LEN];
     Peer local;
     PeerList plist;
     peerlist_init(&plist);
 
-    // Choix du port d'écoute : argument ou valeur par défaut
-    int port = 0;
-    if (argc >= 2) {
-        port = atoi(argv[1]);
-        if (port <= 0 || port > 65535) {
-            printf("Usage: %s [port] (port > 0)\n", argv[0]);
-            return 1;
-        }
-    } else {
-        srand(time(NULL) ^ getpid());
-        port = MCAST_PORT + (rand() % 100);
-    }
-
     // Initialisation du pair local (à personnaliser pour chaque terminal)
     struct in6_addr local_ip;
     inet_pton(AF_INET6, "::1", &local_ip); // Remplace par l'IP réelle si besoin
-    create_local_peer(&local, 1, local_ip, port); // ID/port différents pour chaque pair
+    create_local_peer(&local, 1, local_ip, MCAST_PORT); // Tous les pairs sur le même port
 
     printf("Bienvenue dans la CLI P2P Auction !\n");
     printf("Commandes : JOIN | START <prix> | BID <prix> | QUIT\n");
-    printf("Port d'écoute local: %d\n", port);
+    printf("Port d'écoute local: %d\n", MCAST_PORT);
 
     // Utilise network.c pour la création du socket multicast
-    int udp_sock = create_multicast_socket(MCAST_ADDR, local.port);
+    int udp_sock = create_multicast_socket(MCAST_ADDR, MCAST_PORT);
     if (udp_sock < 0) {
         fprintf(stderr, "[ERREUR] Echec création socket multicast\n");
         return 1;
@@ -64,6 +54,8 @@ int main(int argc, char* argv[]) {
             socklen_t addrlen = sizeof(src_addr);
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src_addr, &addrlen);
             if (n > 0) {
+                // Affiche debug pour tout message reçu
+                printf("[DEBUG] Message reçu: CODE=%d, taille=%zd\n", buf[0], n);
                 // Affiche les messages reçus
                 if (buf[0] == 8 && n >= 11) { // CODE 8: début de vente
                     uint16_t id_superviseur;
@@ -84,7 +76,9 @@ int main(int argc, char* argv[]) {
                     printf("[RECU] Enchère invalide (CODE 15)\n");
                 } else if (buf[0] == 9 && n >= 11) {
                     printf("[RECU] BID d'un pair\n");
-                } // Ajoute d'autres cas si besoin
+                } else if (buf[0] == 3) {
+                    printf("[RECU] JOIN d'un pair (CODE 3)\n");
+                }
             }
         }
 

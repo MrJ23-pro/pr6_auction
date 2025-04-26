@@ -25,6 +25,12 @@ int create_multicast_socket(const char* multicast_ip, int port) {
         close(sock);
         return -1;
     }
+    #ifdef SO_REUSEPORT
+    if (setsockopt(sock, SOL_SOCKET, SO_REUSEPORT, &reuse, sizeof(reuse)) < 0) {
+        perror("setsockopt(SO_REUSEPORT) failed");
+        // Ne pas fermer le socket ici, SO_REUSEPORT n'est pas critique sur tous les OS
+    }
+    #endif
 
     struct sockaddr_in6 addr;
     memset(&addr, 0, sizeof(addr));
@@ -47,6 +53,12 @@ int create_multicast_socket(const char* multicast_ip, int port) {
         perror("setsockopt(IPV6_JOIN_GROUP) failed");
         close(sock);
         return -1;
+    }
+
+    // Autorise la réception des paquets multicast envoyés localement (loopback)
+    unsigned int loop = 1;
+    if (setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, &loop, sizeof(loop)) < 0) {
+        perror("setsockopt(IPV6_MULTICAST_LOOP) failed");
     }
 
     return sock;
