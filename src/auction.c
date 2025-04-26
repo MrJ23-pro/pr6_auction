@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <time.h>
 #include <stdbool.h>
+#include "network.h"
 
 /**
  * Définition des constantes pour le nombre maximum de ventes et l'adresse de multidiffusion.
@@ -42,7 +43,7 @@ int nb_ventes_actives = 0;
  *  vente : structure Auction représentant la vente à ajouter.
  * return 0 si l'ajout est réussi, -1 si le nombre maximum de ventes est atteint.
  */
-static int ajouter_vente(Auction *vente)
+int ajouter_vente(Auction *vente)
 {
     // Vérification si le nombre maximum de ventes est atteint
     if (nb_ventes_actives >= MAX_AUCTIONS)
@@ -134,7 +135,7 @@ void start_auction(Auction *auction, uint32_t numero_vente, uint16_t id_supervis
 }
 
 // Diffuse le début d'une vente aux enchères en multicast (CODE 8)
-void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial)
+void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial)
 {
     // Génère le numéro unique NUMV (ID superviseur sur 16 bits + compteur local sur 16 bits)
     static uint32_t cpt = 0; // Compteur interne statique propre à la fonction
@@ -147,37 +148,7 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial)
     write_uint16_be(id_superviseur, msg + 1); // ID (2 octets)
     write_uint32_be(numv, msg + 3);           // NUMV (4 octets)
     write_uint32_be(prix_initial, msg + 7);   // PRIX (4 octets)
-
-    // Prépare l'adresse de multidiffusion IPv6
-    struct sockaddr_in6 addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin6_family = AF_INET6;
-    addr.sin6_port = htons(ENCHERES_PORT);
-    inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
-
-    // Crée la socket UDP IPv6
-    int sock = socket(AF_INET6, SOCK_DGRAM, 0);
-    if (sock < 0)
-    {
-        if (mode_verbeux)
-            perror("[ERREUR] Création socket UDP");
-        return;
-    }
-
-    // Option : autoriser la multidiffusion sur toutes les interfaces
-    int hop = 1; // Limite de portée (L pour IPv6)
-    setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
-
-    // Envoie le message en multicast
-    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
-    if (sent != sizeof(msg))
-    {
-        if (mode_verbeux)
-            perror("[ERREUR] Échec envoi multicast vente");
-        close(sock);
-        return;
-    }
-    close(sock);
+    send_multicast(udp_sock, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
 
     // Mode verbeux : affiche les détails de l'envoi
     if (mode_verbeux)
@@ -188,14 +159,14 @@ void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial)
 
 // Diffuse une enchère (CODE 9) sur le réseau
 #include "network.h"
-void broadcast_bid(uint16_t id_encherisseur, uint32_t numv, uint32_t prix)
+void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32_t prix)
 {
     unsigned char msg[1 + 2 + 4 + 4];
     msg[0] = 9;
     write_uint16_be(id_encherisseur, msg + 1);
     write_uint32_be(numv, msg + 3);
     write_uint32_be(prix, msg + 7);
-    send_multicast(create_multicast_socket(ENCHERES_IPV6, ENCHERES_PORT), msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    send_multicast(udp_sock, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
     if (mode_verbeux)
     {
         printf("[INFO] BID envoyé : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);

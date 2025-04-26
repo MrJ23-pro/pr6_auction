@@ -1,6 +1,9 @@
 #ifndef AUCTION_H
 #define AUCTION_H
 
+#define ENCHERES_IPV6 "ff15::1"
+#define ENCHERES_PORT 12345
+
 #include <stdint.h>
 #include <stdbool.h>
 #include <time.h>
@@ -23,8 +26,9 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
 bool handel_auction_bid(Auction* auction, uint16_t id_encherisseur, uint32_t prix_enchere, time_t temps_actuel);
 void end_auction(Auction* auction);
 // Prototype pour la diffusion du début de vente
-void broadcast_auction_start(uint16_t id_superviseur, uint32_t prix_initial);
-void broadcast_bid(uint16_t id_encherisseur, uint32_t numv, uint32_t prix);
+void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial);
+void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32_t prix);
+int ajouter_vente(Auction *vente);
 
 // Accès aux ventes actives pour les tests
 extern Auction ventes_actives[];

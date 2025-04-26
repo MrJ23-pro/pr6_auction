@@ -1,6 +1,9 @@
 #ifndef NETWORK_H
 #define NETWORK_H
 
+#include <stdint.h>
+#include <stddef.h>
+
 #include <netinet/in.h>
 
 // Configuration réseau

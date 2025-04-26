@@ -5,9 +5,14 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/select.h>
+#include "auction.h"
+#include "network.h"
 
-#define MCAST_ADDR "ff15::1"
-#define MCAST_PORT 12345
+#define MCAST_ADDR ENCHERES_IPV6
+#define MCAST_PORT ENCHERES_PORT
+
+int mode_verbeux = 1; // 1 pour debug, 0 sinon
+uint16_t mon_id = 42; // identifiant arbitraire pour ce terminal
 
 int main() {
     int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
@@ -57,17 +62,30 @@ int main() {
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
             if (n > 0) {
                 if (buf[0] == 8 && n >= 11) {
+                    // START reçu : parser et ajouter à ventes_actives
                     uint16_t id; uint32_t numv, prix;
                     memcpy(&id, buf+1, 2); id = ntohs(id);
                     memcpy(&numv, buf+3, 4); numv = ntohl(numv);
                     memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    printf("[RECU] START: NUMV=%u ID=%u PRIX=%u\n", numv, id, prix);
+                    Auction vente;
+                    vente.numero_vente = numv;
+                    vente.id_superviseur = id;
+                    vente.prix_initial = prix;
+                    vente.prix_courant = prix;
+                    vente.id_meilleur_encherisseur = 0;
+                    vente.active = 1; // Correction : la vente est active
+                    ajouter_vente(&vente);
+                    if (mode_verbeux)
+                        printf("[RECU] START: NUMV=%u ID=%u PRIX=%u (ajouté à ventes_actives)\n", numv, id, prix);
                 } else if (buf[0] == 9 && n >= 11) {
-                    uint16_t id; uint32_t numv, prix;
-                    memcpy(&id, buf+1, 2); id = ntohs(id);
-                    memcpy(&numv, buf+3, 4); numv = ntohl(numv);
-                    memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    printf("[RECU] BID: NUMV=%u ID=%u PRIX=%u\n", numv, id, prix);
+                    // BID reçu : déléguer au module auction
+                    handle_incoming_bid(buf, n);
+                } else if (buf[0] == 10 && n >= 11) {
+                    printf("[RECU] Enchère acceptée (CODE 10)\n");
+                } else if (buf[0] == 14 && n >= 11) {
+                    printf("[RECU] Enchère concurrente (CODE 14)\n");
+                } else if (buf[0] == 15 && n >= 11) {
+                    printf("[RECU] Enchère invalide (CODE 15)\n");
                 } else {
                     printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
@@ -79,20 +97,7 @@ int main() {
             if (!fgets(cmd, sizeof(cmd), stdin)) break;
             if (strncmp(cmd, "START", 5) == 0) {
                 int prix = atoi(cmd+6);
-                static uint32_t numv = 1;
-                unsigned char msg[11];
-                msg[0] = 8;
-                uint16_t id = htons(42); // id arbitraire
-                memcpy(msg+1, &id, 2);
-                uint32_t nnumv = htonl(numv++);
-                memcpy(msg+3, &nnumv, 4);
-                uint32_t nprix = htonl(prix);
-                memcpy(msg+7, &nprix, 4);
-                struct sockaddr_in6 mcast = {0};
-                mcast.sin6_family = AF_INET6;
-                mcast.sin6_port = htons(MCAST_PORT);
-                inet_pton(AF_INET6, MCAST_ADDR, &mcast.sin6_addr);
-                sendto(udp_sock, msg, sizeof(msg), 0, (struct sockaddr*)&mcast, sizeof(mcast));
+                broadcast_auction_start(udp_sock, mon_id, prix);
                 printf("[ENVOYE] START envoyé\n");
             } else if (strncmp(cmd, "BID", 3) == 0) {
                 uint32_t numv, prix;
@@ -100,19 +105,7 @@ int main() {
                     printf("Usage: BID <numv> <prix>\n");
                     continue;
                 }
-                unsigned char msg[11];
-                msg[0] = 9;
-                uint16_t id = htons(99); // id arbitraire
-                memcpy(msg+1, &id, 2);
-                uint32_t nnumv = htonl(numv);
-                memcpy(msg+3, &nnumv, 4);
-                uint32_t nprix = htonl(prix);
-                memcpy(msg+7, &nprix, 4);
-                struct sockaddr_in6 mcast = {0};
-                mcast.sin6_family = AF_INET6;
-                mcast.sin6_port = htons(MCAST_PORT);
-                inet_pton(AF_INET6, MCAST_ADDR, &mcast.sin6_addr);
-                sendto(udp_sock, msg, sizeof(msg), 0, (struct sockaddr*)&mcast, sizeof(mcast));
+                broadcast_bid(udp_sock, mon_id, numv, prix);
                 printf("[ENVOYE] BID envoyé\n");
             } else if (strncmp(cmd, "QUIT", 4) == 0) {
                 break;
