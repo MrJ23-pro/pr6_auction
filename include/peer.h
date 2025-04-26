@@ -13,6 +13,9 @@ typedef struct {
     struct in6_addr ip;                 // Adresse IPv6 du pair
     uint16_t port;                      // Port d'écoute du pair
     unsigned char pubkey[PUBKEY_SIZE];  // Clé publique (pour extensions futures)
+    struct sockaddr_in6 addr;           // Adresse complète (pour envoi direct)
+    time_t last_seen;                   // Dernière activité (ACK)
+    int actif;                          // 1 = actif, 0 = inactif
 } Peer;
 
 // Liste des pairs connus
@@ -27,5 +30,11 @@ void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const un
 int peerlist_add(PeerList *plist, const Peer *p);
 Peer *peerlist_find_by_id(PeerList *plist, uint32_t id);
 void create_local_peer(Peer *local, uint32_t id, struct in6_addr ip, uint16_t port);
+
+// --- Fonctions P2P robustesse ---
+void peer_send_ping(int udp_sock, Peer *p);
+void peer_mark_inactive(Peer *p);
+void peer_ping_all(int udp_sock, PeerList *plist);
+Peer* peerlist_find_by_addr(PeerList *plist, struct sockaddr_in6 *addr);
 
 #endif // PEER_H

@@ -1,5 +1,38 @@
 #include "../include/peer.h"
 #include <string.h>
+#include <time.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <unistd.h>
+#include <sys/socket.h>
+
+// Envoie un PING (CODE 16) à un pair
+void peer_send_ping(int udp_sock, Peer *p) {
+    uint8_t msg[1] = {16};
+    sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
+}
+
+// Marque un pair comme inactif
+void peer_mark_inactive(Peer *p) {
+    p->actif = 0;
+}
+
+// Boucle utilitaire pour pinger tous les pairs actifs
+void peer_ping_all(int udp_sock, PeerList *plist) {
+    for (int i = 0; i < plist->count; ++i) {
+        if (plist->peers[i].actif)
+            peer_send_ping(udp_sock, &plist->peers[i]);
+    }
+}
+
+// Recherche un Peer par adresse
+Peer* peerlist_find_by_addr(PeerList *plist, struct sockaddr_in6 *addr) {
+    for (int i = 0; i < plist->count; ++i) {
+        if (memcmp(&plist->peers[i].addr, addr, sizeof(struct sockaddr_in6)) == 0)
+            return &plist->peers[i];
+    }
+    return NULL;
+}
 
 // Initialise une PeerList vide
 void peerlist_init(PeerList *plist) {
@@ -8,6 +41,12 @@ void peerlist_init(PeerList *plist) {
 
 // Initialise un Peer avec id, ip, port, pubkey optionnelle ( a utiliser dans le sprint 3)
 void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const unsigned char *pubkey) {
+    memset(&(p->addr), 0, sizeof(p->addr));
+    p->addr.sin6_family = AF_INET6;
+    p->addr.sin6_addr = ip;
+    p->addr.sin6_port = htons(port);
+    p->last_seen = time(NULL);
+    p->actif = 1;
     p->id = id;
     p->ip = ip;
     p->port = port;

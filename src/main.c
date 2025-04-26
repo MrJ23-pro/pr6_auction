@@ -8,6 +8,10 @@
 #include "auction.h"
 #include "network.h"
 #include "message.h"
+#include "peer.h"
+#include "protocol.h"
+#include <time.h>
+#include "retry.h"
 
 #define MCAST_ADDR ENCHERES_IPV6
 #define MCAST_PORT ENCHERES_PORT
@@ -47,13 +51,39 @@ int main() {
 
     fd_set readfds;
     char cmd[128];
+    PeerList peerlist;
+    peerlist_init(&peerlist);
+    time_t last_ping = time(NULL);
+    retry_init();
+    #define TIMEOUT 10
+    #define PING_INTERVAL 5
+
     while (1) {
         FD_ZERO(&readfds);
         FD_SET(udp_sock, &readfds);
         FD_SET(0, &readfds); // stdin
 
         int maxfd = udp_sock > 0 ? udp_sock : 0;
-        if (select(maxfd+1, &readfds, NULL, NULL, NULL) < 0) break;
+        struct timeval tv;
+        tv.tv_sec = 1; tv.tv_usec = 0;
+        if (select(maxfd+1, &readfds, NULL, NULL, &tv) < 0) break;
+
+        // Gestion du ping/timeout pairs (toutes les secondes)
+        time_t now = time(NULL);
+        if (now - last_ping >= PING_INTERVAL) {
+            peer_ping_all(udp_sock, &peerlist);
+            last_ping = now;
+        }
+        for (int i = 0; i < peerlist.count; ++i) {
+            if (peerlist.peers[i].actif && (now - peerlist.peers[i].last_seen) > TIMEOUT) {
+                peer_mark_inactive(&peerlist.peers[i]);
+                uint8_t msg[1] = {18};
+                sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
+                printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+            }
+        }
+        // Tick relance UDP CODE 4/7
+        retry_tick(udp_sock);
 
         // Réception message réseau
         if (FD_ISSET(udp_sock, &readfds)) {
@@ -62,6 +92,8 @@ int main() {
             socklen_t slen = sizeof(src);
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
             if (n > 0) {
+                // Gestion protocoles pairs (PING/ACK/INACTIF)
+                handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 if (buf[0] == 8 && n >= 11) {
                     // START reçu : parser et ajouter à ventes_actives
                     uint16_t id; uint32_t numv, prix;
@@ -92,9 +124,15 @@ int main() {
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
                     printf("[RECU] Découverte reçue (JOIN, CODE 3) depuis %s\n", addr_str);
                 } else if (buf[0] == 4 && n >= 12) {
+                    // CODE 4 reçu : acquitte toute relance CODE 4 en attente de ce pair
+                    retry_ack(4, &src);
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
                     printf("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
+                } else if (buf[0] == 7 && n >= 12) {
+                    // CODE 7 reçu : acquitte toute relance CODE 7 en attente de ce pair
+                    retry_ack(7, &src);
+                    printf("[RECU] Confirmation TCP reçue (CODE 7)\n");
                 } else {
                     printf("[RECU] Message inconnun (code=%d, len=%zd)\n", buf[0], n);
                 }
@@ -111,7 +149,9 @@ int main() {
                 mcast_addr.sin6_port = htons(MCAST_PORT);
                 inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
                 handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
-                printf("Message CODE 3 envoyé (JOIN)\n");
+                // Ajoute une relance CODE 4 pour chaque pair cible potentiel (ici, le groupe)
+                retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
+                printf("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
                 // Optionnel : écouter les réponses CODE 4 ici
             } else if (strncmp(cmd, "START", 5) == 0) {
                 int prix = atoi(cmd+6);
