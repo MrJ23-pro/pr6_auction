@@ -58,6 +58,109 @@ int nb_ventes_actives = 0;
 
 // ================== GESTION DES SUPERVISEURS ==================
 
+// ================== GESTION FIN DE VENTE (CODE 11/12) ==================
+#include <sys/select.h>
+
+#define T3_TIMEOUT 30 // Par défaut, t3=30s, à ajuster si besoin
+
+// Prototypes internes
+void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);
+void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix);
+void handle_code_11(const unsigned char *msg, size_t msg_len);
+void handle_code_12(const unsigned char *msg, size_t msg_len);
+
+// Envoie CODE 11 (annonce fin de vente)
+void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix) {
+    unsigned char msg[11];
+    msg[0] = 11;
+    write_uint16_be(id_superviseur, msg+1);
+    write_uint32_be(numv, msg+3);
+    write_uint32_be(prix, msg+7);
+    send_multicast(-1, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    if (mode_verbeux) printf("[CODE11] Annonce fin vente NUMV=%u, PRIX=%u, SUP=%u\n", numv, prix, id_superviseur);
+}
+
+// Envoie CODE 12 (confirmation fin de vente)
+void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix) {
+    unsigned char msg[11];
+    msg[0] = 12;
+    write_uint16_be(id_gagnant, msg+1);
+    write_uint32_be(numv, msg+3);
+    write_uint32_be(prix, msg+7);
+    send_multicast(-1, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    if (mode_verbeux) printf("[CODE12] Vente terminée NUMV=%u, PRIX=%u, GAGNANT=%u\n", numv, prix, id_gagnant);
+}
+
+// Handler réception CODE 11
+void handle_code_11(const unsigned char *msg, size_t msg_len) {
+    if (msg_len != 11 || msg[0] != 11) { if (mode_verbeux) fprintf(stderr, "[ERREUR] CODE11 mal formé\n"); return; }
+    uint16_t id_sup; uint32_t numv, prix;
+    memcpy(&id_sup, msg+1, 2); id_sup = ntohs(id_sup);
+    memcpy(&numv, msg+3, 4); numv = ntohl(numv);
+    memcpy(&prix, msg+7, 4); prix = ntohl(prix);
+    for (int i=0; i<nb_ventes_actives; ++i) {
+        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].active) {
+            ventes_actives[i].active = false; // Marque "en clôture"
+            if (mode_verbeux)
+                printf("[RECU CODE11] Vente %u en clôture (prix=%u)\n", numv, prix);
+            break;
+        }
+    }
+}
+
+// Handler réception CODE 12
+void handle_code_12(const unsigned char *msg, size_t msg_len) {
+    if (msg_len != 11 || msg[0] != 12) { if (mode_verbeux) fprintf(stderr, "[ERREUR] CODE12 mal formé\n"); return; }
+    uint16_t id_gagnant; uint32_t numv, prix;
+    memcpy(&id_gagnant, msg+1, 2); id_gagnant = ntohs(id_gagnant);
+    memcpy(&numv, msg+3, 4); numv = ntohl(numv);
+    memcpy(&prix, msg+7, 4); prix = ntohl(prix);
+    for (int i=0; i<nb_ventes_actives; ++i) {
+        if (ventes_actives[i].numero_vente == numv) {
+            ventes_actives[i].active = false;
+            if (mode_verbeux)
+                printf("[RECU CODE12] Vente %u terminée. Gagnant=%u, Prix=%u\n", numv, id_gagnant, prix);
+            if (mon_id == id_gagnant)
+                printf("Bravo ! Vous avez gagné la vente %u au prix de %u !\n", numv, prix);
+            liberer_superviseur(ventes_actives[i].id_superviseur);
+            break;
+        }
+    }
+}
+
+// Gestion superviseur : timer t3 pour fin de vente
+void superviseur_check_fin_vente() {
+    time_t now = time(NULL);
+    for (int i=0; i<nb_ventes_actives; ++i) {
+        Auction* v = &ventes_actives[i];
+        if (v->active && v->id_superviseur == mon_id) {
+            if (now - v->derniere_activite > v->duree_expiration) {
+                // Annonce CODE 11
+                send_code_11(mon_id, v->numero_vente, v->prix_courant);
+                // Attend t3 pour nouvelle enchère (bloquant ici, à intégrer dans boucle event)
+                fd_set rfds; struct timeval tv;
+                FD_ZERO(&rfds); tv.tv_sec = v->duree_expiration; tv.tv_usec = 0;
+                int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
+                FD_SET(udp_sock, &rfds);
+                int ret = select(udp_sock+1, &rfds, NULL, NULL, &tv);
+                if (ret > 0) {
+                    // Une nouvelle enchère reçue, annule la clôture (à gérer dans la boucle principale)
+                    if (mode_verbeux) printf("[INFO] Nouvelle enchère reçue après CODE11, vente continue\n");
+                    continue;
+                } else {
+                    // Pas d’enchère, envoie CODE 12
+                    uint16_t gagnant = v->id_meilleur_encherisseur ? v->id_meilleur_encherisseur : mon_id;
+                    uint32_t prix_final = v->prix_courant ? v->prix_courant : v->prix_initial;
+                    send_code_12(gagnant, v->numero_vente, prix_final);
+                    v->active = false;
+                    liberer_superviseur(mon_id);
+                }
+            }
+        }
+    }
+}
+
+
 /**
  * Ajoute un superviseur à la liste (découverte réseau ou statique)
  */
@@ -261,6 +364,12 @@ void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32
  * Si la vente se termine, libère le superviseur associé.
  */
 void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
+    // Ajout : si CODE 11 ou 12 reçu, traite la fin de vente
+    if (msg && msg_len == 11 && (msg[0] == 11 || msg[0] == 12)) {
+        if (msg[0] == 11) handle_code_11(msg, msg_len);
+        else handle_code_12(msg, msg_len);
+        return;
+    }
     if (!msg || msg_len < 11)
         return; // 1+2+4+4 = 11 octets minimum
     if (msg[0] != 9)

@@ -38,4 +38,11 @@ void write_uint16_be(uint16_t val, unsigned char *buf);
 void write_uint32_be(uint32_t val, unsigned char *buf);
 void handle_incoming_bid(const unsigned char *msg, size_t msg_len);
 
+// --- Gestion CODE 11/12 (fin de vente)
+void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);
+void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix);
+void handle_code_11(const unsigned char *msg, size_t msg_len);
+void handle_code_12(const unsigned char *msg, size_t msg_len);
+void superviseur_check_fin_vente();
+
 #endif // AUCTION_H
