@@ -17,8 +17,26 @@
 /// ATTENTION NORMALEMTN ON PEUT PAS ETRE EN ACCORD ON PEUT FACILEMENT CHANGER
 // OBLIGER DE CHANGER ÇA
 #define MAX_AUCTIONS 8
+#define MAX_SUPERVISEURS 16 // Nombre max de superviseurs connus
 #define ENCHERES_IPV6 "ff15::1" // Exemple d'adresse de multidiffusion
 #define ENCHERES_PORT 12345     // Exemple de port
+
+/**
+ * Structure pour suivre l'état de chaque superviseur du réseau
+ * - id : identifiant du pair
+ * - occupe : true s'il supervise une vente
+ * - numv_actif : numéro de la vente supervisée (0 si libre)
+ * - dernier_numv : dernière vente supervisée (pour l'équilibrage)
+ */
+typedef struct {
+    uint16_t id;
+    bool occupe;
+    uint32_t numv_actif;
+    uint32_t dernier_numv;
+} Superviseur;
+
+Superviseur superviseurs[MAX_SUPERVISEURS];
+int nb_superviseurs = 0; // À initialiser selon la découverte réseau
 
 /**
  * Définition des variables globales.
@@ -37,6 +55,55 @@ int mode_verbeux;       // 0: silencieux, 1: verbeux  pour debugger
 static uint32_t compteur_ventes = 0; // Compteur interne pour générer des numéros uniques
 Auction ventes_actives[MAX_AUCTIONS];
 int nb_ventes_actives = 0;
+
+// ================== GESTION DES SUPERVISEURS ==================
+
+/**
+ * Ajoute un superviseur à la liste (découverte réseau ou statique)
+ */
+void ajouter_superviseur(uint16_t id) {
+    for (int i = 0; i < nb_superviseurs; ++i) {
+        if (superviseurs[i].id == id) return; // déjà présent
+    }
+    if (nb_superviseurs < MAX_SUPERVISEURS) {
+        superviseurs[nb_superviseurs].id = id;
+        superviseurs[nb_superviseurs].occupe = false;
+        superviseurs[nb_superviseurs].numv_actif = 0;
+        superviseurs[nb_superviseurs].dernier_numv = 0;
+        nb_superviseurs++;
+    }
+}
+
+/**
+ * Trouve l'indice d'un superviseur libre (priorité à l'ID le plus bas)
+ * Retourne -1 si aucun dispo.
+ */
+int trouver_superviseur_libre() {
+    int idx = -1;
+    uint16_t min_id = 0xFFFF;
+    for (int i = 0; i < nb_superviseurs; ++i) {
+        if (!superviseurs[i].occupe) {
+            if (superviseurs[i].id < min_id) {
+                min_id = superviseurs[i].id;
+                idx = i;
+            }
+        }
+    }
+    return idx;
+}
+
+/**
+ * Libère un superviseur à la fin d'une vente
+ */
+void liberer_superviseur(uint16_t id) {
+    for (int i = 0; i < nb_superviseurs; ++i) {
+        if (superviseurs[i].id == id) {
+            superviseurs[i].occupe = false;
+            superviseurs[i].numv_actif = 0;
+            break;
+        }
+    }
+}
 
 /**
  * Fonction utilitaire pour ajouter une vente à la liste des ventes actives.
@@ -68,37 +135,53 @@ void write_uint16_be(uint16_t val, unsigned char *buf)
 }
 
 // Démarre une vente aux enchères
-void start_auction(Auction *auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration)
-{
+/**
+ * Démarre une nouvelle vente aux enchères avec attribution automatique d'un superviseur
+ * - Vérifie qu'un superviseur est disponible (un pair ne peut superviser qu'une vente à la fois)
+ * - Attribue la vente au superviseur libre avec l'ID le plus bas
+ * - Refuse la création si tous les superviseurs sont occupés
+ */
+void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration) {
+    // Recherche d'un superviseur libre
+    int idx = trouver_superviseur_libre();
+    if (idx == -1) {
+        if (mode_verbeux)
+            fprintf(stderr, "[ERREUR] Tous les superviseurs sont occupés, impossible de démarrer une nouvelle vente.\n");
+        return;
+    }
+    id_superviseur = superviseurs[idx].id;
+    superviseurs[idx].occupe = true;
     // Génère le numéro unique de la vente
     compteur_ventes++;
     uint32_t numv = ((uint32_t)id_superviseur << 16) | (compteur_ventes & 0xFFFF);
+    superviseurs[idx].numv_actif = numv;
+    superviseurs[idx].dernier_numv = numv;
 
     // Initialise la structure Auction
     auction->numero_vente = numv;
     auction->id_superviseur = id_superviseur;
     auction->prix_initial = prix_initial;
     auction->prix_courant = prix_initial;
-    auction->id_meilleur_encherisseur = 0; // Pas d'enchérisseur au début
+    auction->id_meilleur_encherisseur = 0;
     auction->active = true;
     auction->derniere_activite = time(NULL);
     auction->duree_expiration = duree_expiration;
 
     // Ajoute la vente à la liste des ventes actives
-    if (ajouter_vente(auction) != 0)
-    {
-        // Erreur si trop de ventes actives
+    if (ajouter_vente(auction) != 0) {
         if (mode_verbeux)
             fprintf(stderr, "[ERREUR] Nombre maximal de ventes atteintes.\n");
+        // Libère le superviseur si la vente n'est pas ajoutée
+        liberer_superviseur(id_superviseur);
         return;
     }
 
     // Prépare le message de création de vente (CODE=8)
-    unsigned char msg[1 + 2 + 4 + 4];
-    msg[0] = 8;                               // CODE
-    write_uint16_be(id_superviseur, msg + 1); // ID
-    write_uint32_be(numv, msg + 3);           // NUMV
-    write_uint32_be(prix_initial, msg + 7);   // PRIX
+    unsigned char msg[1+2+4+4];
+    msg[0] = 8; // CODE
+    write_uint16_be(id_superviseur, msg+1); // ID
+    write_uint32_be(numv, msg+3);           // NUMV
+    write_uint32_be(prix_initial, msg+7);   // PRIX
 
     // Prépare l'adresse de multidiffusion IPv6
     struct sockaddr_in6 addr;
@@ -109,27 +192,26 @@ void start_auction(Auction *auction, uint32_t numero_vente, uint16_t id_supervis
 
     // Crée une socket UDP IPv6
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
-    if (sock < 0)
-    {
+    if (sock < 0) {
         if (mode_verbeux)
             perror("[ERREUR] Création socket UDP");
+        liberer_superviseur(id_superviseur);
         return;
     }
 
     // Envoie le message sur le réseau
-    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
-    if (sent != sizeof(msg))
-    {
+    int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr*)&addr, sizeof(addr));
+    if (sent != sizeof(msg)) {
         if (mode_verbeux)
             perror("[ERREUR] Échec multidiffusion vente");
         close(sock);
+        liberer_superviseur(id_superviseur);
         return;
     }
     close(sock);
 
-    // Affiche un message si le mode verbeux est activé
-    if (mode_verbeux)
-    {
+    if (mode_verbeux) {
+        printf("[SUPERVISION] Superviseur %u attribué à la vente %u\n", id_superviseur, numv);
         printf("[INFO] Vente créée : NUMV=%u, ID superviseur=%u, prix initial=%u\n", numv, id_superviseur, prix_initial);
     }
 }
@@ -174,8 +256,11 @@ void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32
 }
 
 // Traite une enchère reçue (CODE 9)
-void handle_incoming_bid(const unsigned char *msg, size_t msg_len)
-{
+/**
+ * Traite une enchère reçue (message CODE 9 du protocole AuctionP2P).
+ * Si la vente se termine, libère le superviseur associé.
+ */
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     if (!msg || msg_len < 11)
         return; // 1+2+4+4 = 11 octets minimum
     if (msg[0] != 9)
