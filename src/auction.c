@@ -68,6 +68,61 @@ void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);
 void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix);
 void handle_code_11(const unsigned char *msg, size_t msg_len);
 void handle_code_12(const unsigned char *msg, size_t msg_len);
+void send_code_14(int udp_sock, uint16_t id, uint32_t numv, uint32_t prix);
+void send_code_15(int udp_sock, uint16_t id, uint32_t numv, uint32_t prix);
+void handle_code_14(const unsigned char *msg, size_t msg_len);
+void handle_code_15(const unsigned char *msg, size_t msg_len);
+
+// Envoie CODE 14 (enchère concurrente)
+void send_code_14(int udp_sock, uint16_t id, uint32_t numv, uint32_t prix) {
+    unsigned char msg[11];
+    msg[0] = 14;
+    write_uint16_be(id, msg+1);
+    write_uint32_be(numv, msg+3);
+    write_uint32_be(prix, msg+7);
+    send_multicast(udp_sock, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    if (mode_verbeux) printf("[CODE14] Enchère concurrente rejetée NUMV=%u, ID=%u, PRIX=%u\n", numv, id, prix);
+}
+
+// Envoie CODE 15 (enchère invalide)
+void send_code_15(int udp_sock, uint16_t id, uint32_t numv, uint32_t prix) {
+    unsigned char msg[11];
+    msg[0] = 15;
+    write_uint16_be(id, msg+1);
+    write_uint32_be(numv, msg+3);
+    write_uint32_be(prix, msg+7);
+    send_multicast(udp_sock, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    if (mode_verbeux) printf("[CODE15] Enchère invalide rejetée NUMV=%u, ID=%u, PRIX=%u\n", numv, id, prix);
+}
+
+// Handler réception CODE 14
+void handle_code_14(const unsigned char *msg, size_t msg_len) {
+    if (msg_len != 11 || msg[0] != 14) { if (mode_verbeux) fprintf(stderr, "[ERREUR] CODE14 mal formé\n"); return; }
+    uint16_t id; uint32_t numv, prix;
+    memcpy(&id, msg+1, 2); id = ntohs(id);
+    memcpy(&numv, msg+3, 4); numv = ntohl(numv);
+    memcpy(&prix, msg+7, 4); prix = ntohl(prix);
+    // Affiche seulement si c'est notre enchère qui est rejetée
+    if (mon_id == id) {
+        printf("[REJET] Votre enchère (NUMV=%u, PRIX=%u) a été rejetée (concurrente)\n", numv, prix);
+    }
+    if (mode_verbeux)
+        printf("[RECU CODE14] Enchère concurrente rejetée NUMV=%u, ID=%u, PRIX=%u\n", numv, id, prix);
+}
+
+// Handler réception CODE 15
+void handle_code_15(const unsigned char *msg, size_t msg_len) {
+    if (msg_len != 11 || msg[0] != 15) { if (mode_verbeux) fprintf(stderr, "[ERREUR] CODE15 mal formé\n"); return; }
+    uint16_t id; uint32_t numv, prix;
+    memcpy(&id, msg+1, 2); id = ntohs(id);
+    memcpy(&numv, msg+3, 4); numv = ntohl(numv);
+    memcpy(&prix, msg+7, 4); prix = ntohl(prix);
+    if (mon_id == id) {
+        printf("[REJET] Votre enchère (NUMV=%u, PRIX=%u) a été rejetée (invalide)\n", numv, prix);
+    }
+    if (mode_verbeux)
+        printf("[RECU CODE15] Enchère invalide rejetée NUMV=%u, ID=%u, PRIX=%u\n", numv, id, prix);
+}
 
 // Envoie CODE 11 (annonce fin de vente)
 void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix) {
@@ -364,10 +419,12 @@ void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32
  * Si la vente se termine, libère le superviseur associé.
  */
 void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
-    // Ajout : si CODE 11 ou 12 reçu, traite la fin de vente
-    if (msg && msg_len == 11 && (msg[0] == 11 || msg[0] == 12)) {
+    // Ajout : si CODE 11, 12, 14, 15 reçu, traite la fin de vente ou le rejet d'enchère
+    if (msg && msg_len == 11 && (msg[0] == 11 || msg[0] == 12 || msg[0] == 14 || msg[0] == 15)) {
         if (msg[0] == 11) handle_code_11(msg, msg_len);
-        else handle_code_12(msg, msg_len);
+        else if (msg[0] == 12) handle_code_12(msg, msg_len);
+        else if (msg[0] == 14) handle_code_14(msg, msg_len);
+        else handle_code_15(msg, msg_len);
         return;
     }
     if (!msg || msg_len < 11)
@@ -399,13 +456,41 @@ void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     // Recherche de la vente active correspondante
     Auction *vente = NULL;
     for (int i = 0; i < nb_ventes_actives; ++i)
-    {
-        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].active)
-        {
+        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].active) {
             vente = &ventes_actives[i];
             break;
         }
+    if (!vente) {
+        if (mode_verbeux) printf("[ERREUR] Vente NUMV=%u non trouvée ou inactive\n", numv);
+        return;
     }
+
+    // Vérifie la validité de l'enchère
+    if (prix <= vente->prix_courant) {
+        send_code_15(-1, id_encherisseur, numv, prix);
+        return;
+    }
+
+    // Gestion des enchères concurrentes :
+    // Si une enchère a déjà été validée pour ce NUMV dans un intervalle très court (ex : 0.5s), on considère conflit
+    static time_t last_bid_time = 0;
+    static uint32_t last_bid_numv = 0;
+    time_t now = time(NULL);
+    if (vente->prix_courant != vente->prix_initial && last_bid_numv == numv && (now - last_bid_time) < 1) {
+        send_code_14(-1, id_encherisseur, numv, prix);
+        return;
+    }
+
+    // Enchère acceptée
+    vente->prix_courant = prix;
+    vente->id_meilleur_encherisseur = id_encherisseur;
+    vente->derniere_activite = now;
+    last_bid_time = now;
+    last_bid_numv = numv;
+    if (mode_verbeux) printf("[ACCEPT] Enchère acceptée NUMV=%u, ID=%u, PRIX=%u\n", numv, id_encherisseur, prix);
+    // Ici, multidiffuser CODE 10 (enchère acceptée) si besoin (non demandé dans le prompt)
+    // (Aucune action supplémentaire requise ici)
+
     if (!vente && mode_verbeux) {
         printf("[DEBUG] Aucun match pour NUMV=%u dans les ventes actives.\n", numv);
     }
