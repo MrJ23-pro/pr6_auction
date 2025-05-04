@@ -18,6 +18,8 @@
 
 int mode_verbeux = 1; // 1 pour debug, 0 sinon
 uint16_t mon_id = 42; // identifiant arbitraire pour ce terminal
+uint16_t mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
+
 
 int main() {
     int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
@@ -58,12 +60,24 @@ int main() {
     #define TIMEOUT 10
     #define PING_INTERVAL 5
 
+    int port_tcp = 0;
+    int tcp_sock = create_tcp_server(&mon_tcp_port);
+if (tcp_sock < 0) {
+    perror("Erreur création socket TCP");
+    close(udp_sock);
+    return 1;
+}
+printf("[INFO] Serveur TCP écoute sur port %d\n", port_tcp);
+
+
     while (1) {
         FD_ZERO(&readfds);
         FD_SET(udp_sock, &readfds);
         FD_SET(0, &readfds); // stdin
 
-        int maxfd = udp_sock > 0 ? udp_sock : 0;
+        int maxfd = udp_sock;
+        FD_SET(tcp_sock, &readfds);
+        if (tcp_sock > maxfd) maxfd = tcp_sock;        
         struct timeval tv;
         tv.tv_sec = 1; tv.tv_usec = 0;
         if (select(maxfd+1, &readfds, NULL, NULL, &tv) < 0) break;
@@ -84,6 +98,8 @@ int main() {
         }
         // Tick relance UDP CODE 4/7
         retry_tick(udp_sock);
+       // ✅ Tick pour vérifier les ventes à clôturer
+        superviseur_check_fin_vente();
 
         // Réception message réseau
         if (FD_ISSET(udp_sock, &readfds)) {
@@ -95,7 +111,6 @@ int main() {
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 if (buf[0] == 8 && n >= 11) {
-                    // START reçu : parser et ajouter à ventes_actives
                     uint16_t id; uint32_t numv, prix;
                     memcpy(&id, buf+1, 2); id = ntohs(id);
                     memcpy(&numv, buf+3, 4); numv = ntohl(numv);
@@ -106,11 +121,13 @@ int main() {
                     vente.prix_initial = prix;
                     vente.prix_courant = prix;
                     vente.id_meilleur_encherisseur = 0;
-                    vente.active = 1; // Correction : la vente est active
+                    vente.active = 1;
+                    vente.derniere_activite = time(NULL); // ✅ Ajout essentiel
+                    vente.duree_expiration = 30;          // ✅ Ajout aussi
                     ajouter_vente(&vente);
                     if (mode_verbeux)
                         printf("[RECU] START: NUMV=%u ID=%u PRIX=%u (ajouté à ventes_actives)\n", numv, id, prix);
-                } else if (buf[0] == 9 && n >= 11) {
+                }else if (buf[0] == 9 && n >= 11) {
                     // BID reçu : déléguer au module auction
                     handle_incoming_bid(buf, n);
                 } else if (buf[0] == 10 && n >= 11) {
@@ -129,6 +146,19 @@ int main() {
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
                     printf("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
+                    // 🔽 Nouveau : ajoute le pair à la liste
+    uint32_t id;
+    uint16_t port;
+    memcpy(&id, buf + 1, 4); id = ntohl(id);
+    memcpy(&port, buf + 5, 2); port = ntohs(port);
+    
+    Peer new_peer;
+    peer_init(&new_peer, id, src.sin6_addr, port, NULL);
+    if (peerlist_add(&peerlist, &new_peer) == 0) {
+        printf("[PEER] Pair ID=%u ajouté à la liste (port=%u)\n", id, port);
+    } else {
+        fprintf(stderr, "[PEER] Erreur : liste de pairs pleine\n");
+    }
                 } else if (buf[0] == 7 && n >= 12) {
                     // CODE 7 reçu : acquitte toute relance CODE 7 en attente de ce pair
                     retry_ack(7, &src);
@@ -139,38 +169,89 @@ int main() {
             }
         }
 
-        // Commande utilisateur
-        if (FD_ISSET(0, &readfds)) {
-            if (!fgets(cmd, sizeof(cmd), stdin)) break;
-            if (strncmp(cmd, "JOIN", 4) == 0) {
-                printf("-> Découverte du réseau (JOIN)...\n");
-                struct sockaddr_in6 mcast_addr = {0};
-                mcast_addr.sin6_family = AF_INET6;
-                mcast_addr.sin6_port = htons(MCAST_PORT);
-                inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
-                handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
-                // Ajoute une relance CODE 4 pour chaque pair cible potentiel (ici, le groupe)
-                retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
-                printf("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
-                // Optionnel : écouter les réponses CODE 4 ici
-            } else if (strncmp(cmd, "START", 5) == 0) {
-                int prix = atoi(cmd+6);
-                broadcast_auction_start(udp_sock, mon_id, prix);
-                printf("[ENVOYE] START envoyé\n");
-            } else if (strncmp(cmd, "BID", 3) == 0) {
-                uint32_t numv, prix;
-                if (sscanf(cmd+4, "%u %u", &numv, &prix) != 2) {
-                    printf("Usage: BID <numv> <prix>\n");
-                    continue;
+        if (FD_ISSET(tcp_sock, &readfds)) {
+            struct sockaddr_in6 client_addr;
+            socklen_t len = sizeof(client_addr);
+            int client_fd = accept(tcp_sock, (struct sockaddr*)&client_addr, &len);
+            if (client_fd >= 0) {
+                printf("[TCP] Connexion acceptée\n");
+                unsigned char buffer[1024];
+                ssize_t n = recv(client_fd, buffer, sizeof(buffer), 0);
+                if (n > 0) {
+                    printf("[TCP] Message reçu (%zd octets), CODE=%d\n", n, buffer[0]);
+                    // TODO Sprint 3 : traiter CODE 5/7
                 }
-                broadcast_bid(udp_sock, mon_id, numv, prix);
-                printf("[ENVOYE] BID envoyé\n");
-            } else if (strncmp(cmd, "QUIT", 4) == 0) {
-                break;
+                close(client_fd);
             } else {
-                printf("Commande inconnue.\n");
+                perror("accept()");
             }
         }
+        
+
+        // Commande utilisateur
+if (FD_ISSET(0, &readfds)) {
+    if (!fgets(cmd, sizeof(cmd), stdin)) break;
+
+    if (strncmp(cmd, "JOIN", 4) == 0) {
+        printf("-> Découverte du réseau (JOIN)...\n");
+        struct sockaddr_in6 mcast_addr = {0};
+        mcast_addr.sin6_family = AF_INET6;
+        mcast_addr.sin6_port = htons(MCAST_PORT);
+        inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+        handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
+        retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
+        printf("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
+
+    } else if (strncmp(cmd, "START", 5) == 0) {
+        int prix = atoi(cmd+6);
+        Auction vente;
+        vente.numero_vente = ((uint32_t)mon_id << 16) | (rand() & 0xFFFF); // générateur local
+        vente.id_superviseur = mon_id;
+        vente.prix_initial = prix;
+        vente.prix_courant = prix;
+        vente.id_meilleur_encherisseur = 0;
+        vente.active = true;
+        vente.derniere_activite = time(NULL);
+        vente.duree_expiration = 30;
+        vente.code11_envoye = false;
+        vente.code12_envoye = false;
+        ajouter_vente(&vente);
+
+        broadcast_auction_start(udp_sock, mon_id, prix);
+        printf("[ENVOYE] START envoyé\n");
+
+    } else if (strncmp(cmd, "BID", 3) == 0) {
+        uint32_t numv, prix;
+        if (sscanf(cmd+4, "%u %u", &numv, &prix) != 2) {
+            printf("Usage: BID <numv> <prix>\n");
+            continue;
+        }
+        broadcast_bid(udp_sock, mon_id, numv, prix);
+        printf("[ENVOYE] BID envoyé\n");
+
+    } else if (strncmp(cmd, "SHOW", 4) == 0) {
+        printf("=== Enchères actives ===\n");
+        for (int i = 0; i < nb_ventes_actives; ++i) {
+            Auction* v = &ventes_actives[i];
+            if (!v->active) continue;
+            printf("NUMV=%u | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
+                   v->numero_vente,
+                   v->prix_courant,
+                   v->id_superviseur,
+                   v->id_meilleur_encherisseur,
+                   v->code11_envoye ? "OUI" : "NON",
+                   v->code12_envoye ? "OUI" : "NON",
+                   time(NULL) - v->derniere_activite);
+        }
+
+    } else if (strncmp(cmd, "QUIT", 4) == 0) {
+        break;
+
+    } else {
+        printf("Commande inconnue.\n");
+    }
+}
+
     }
 
     close(udp_sock);

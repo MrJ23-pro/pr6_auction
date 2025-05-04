@@ -44,7 +44,7 @@ int nb_superviseurs = 0; // À initialiser selon la découverte réseau
  * mode_verbeux : mode de fonctionnement, 0 pour silencieux, 1 pour verbeux.
  */
 extern uint16_t mon_id; // À définir dans le code principal
-int mode_verbeux;       // 0: silencieux, 1: verbeux  pour debugger
+extern int mode_verbeux;       // 0: silencieux, 1: verbeux  pour debugger
 
 /**
  * Définition des variables statiques pour gérer les ventes.
@@ -186,34 +186,34 @@ void handle_code_12(const unsigned char *msg, size_t msg_len) {
 // Gestion superviseur : timer t3 pour fin de vente
 void superviseur_check_fin_vente() {
     time_t now = time(NULL);
-    for (int i=0; i<nb_ventes_actives; ++i) {
+    for (int i = 0; i < nb_ventes_actives; ++i) {
         Auction* v = &ventes_actives[i];
-        if (v->active && v->id_superviseur == mon_id) {
-            if (now - v->derniere_activite > v->duree_expiration) {
-                // Annonce CODE 11
-                send_code_11(mon_id, v->numero_vente, v->prix_courant);
-                // Attend t3 pour nouvelle enchère (bloquant ici, à intégrer dans boucle event)
-                fd_set rfds; struct timeval tv;
-                FD_ZERO(&rfds); tv.tv_sec = v->duree_expiration; tv.tv_usec = 0;
-                int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
-                FD_SET(udp_sock, &rfds);
-                int ret = select(udp_sock+1, &rfds, NULL, NULL, &tv);
-                if (ret > 0) {
-                    // Une nouvelle enchère reçue, annule la clôture (à gérer dans la boucle principale)
-                    if (mode_verbeux) printf("[INFO] Nouvelle enchère reçue après CODE11, vente continue\n");
-                    continue;
-                } else {
-                    // Pas d’enchère, envoie CODE 12
-                    uint16_t gagnant = v->id_meilleur_encherisseur ? v->id_meilleur_encherisseur : mon_id;
-                    uint32_t prix_final = v->prix_courant ? v->prix_courant : v->prix_initial;
-                    send_code_12(gagnant, v->numero_vente, prix_final);
-                    v->active = false;
-                    liberer_superviseur(mon_id);
-                }
-            }
+        if (!v->active || v->id_superviseur != mon_id)
+            continue;
+
+        // Si délai d'inactivité > T3 et CODE11 pas encore envoyé
+        if (!v->code11_envoye && now - v->derniere_activite > v->duree_expiration) {
+            send_code_11(mon_id, v->numero_vente, v->prix_courant);
+            v->code11_envoye = true;
+            if (mode_verbeux)
+                printf("[INFO] CODE 11 envoyé pour NUMV=%u\n", v->numero_vente);
+        }
+
+        // Si CODE11 déjà envoyé ET encore inactif après 2*T3, envoie CODE12
+        else if (v->code11_envoye && !v->code12_envoye &&
+                 now - v->derniere_activite > 2 * v->duree_expiration) {
+            uint16_t gagnant = v->id_meilleur_encherisseur ? v->id_meilleur_encherisseur : mon_id;
+            uint32_t prix_final = v->prix_courant ? v->prix_courant : v->prix_initial;
+            send_code_12(gagnant, v->numero_vente, prix_final);
+            v->active = false;
+            v->code12_envoye = true;
+            liberer_superviseur(mon_id);
+            if (mode_verbeux)
+                printf("[INFO] CODE 12 envoyé pour NUMV=%u (fin de vente)\n", v->numero_vente);
         }
     }
 }
+
 
 
 /**
@@ -300,22 +300,34 @@ void write_uint16_be(uint16_t val, unsigned char *buf)
  * - Refuse la création si tous les superviseurs sont occupés
  */
 void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration) {
-    // Recherche d'un superviseur libre
+   // Vérifie si le superviseur local est déjà occupé
+for (int i = 0; i < nb_superviseurs; ++i) {
+    if (superviseurs[i].id == mon_id && superviseurs[i].occupe) {
+        if (mode_verbeux)
+            fprintf(stderr, "[ERREUR] Superviseur %u déjà occupé par NUMV=%u\n",
+                    mon_id, superviseurs[i].numv_actif);
+        return;
+    }
+}
+
+    // 🔍 Recherche d'un superviseur libre
     int idx = trouver_superviseur_libre();
     if (idx == -1) {
         if (mode_verbeux)
             fprintf(stderr, "[ERREUR] Tous les superviseurs sont occupés, impossible de démarrer une nouvelle vente.\n");
         return;
     }
+
     id_superviseur = superviseurs[idx].id;
     superviseurs[idx].occupe = true;
-    // Génère le numéro unique de la vente
+
+    // 🔢 Génère un numéro unique pour la vente
     compteur_ventes++;
     uint32_t numv = ((uint32_t)id_superviseur << 16) | (compteur_ventes & 0xFFFF);
     superviseurs[idx].numv_actif = numv;
     superviseurs[idx].dernier_numv = numv;
 
-    // Initialise la structure Auction
+    // 🏗️ Initialise la structure Auction
     auction->numero_vente = numv;
     auction->id_superviseur = id_superviseur;
     auction->prix_initial = prix_initial;
@@ -324,31 +336,31 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
     auction->active = true;
     auction->derniere_activite = time(NULL);
     auction->duree_expiration = duree_expiration;
+    auction->code11_envoye = false;
+    auction->code12_envoye = false;
 
-    // Ajoute la vente à la liste des ventes actives
     if (ajouter_vente(auction) != 0) {
         if (mode_verbeux)
             fprintf(stderr, "[ERREUR] Nombre maximal de ventes atteintes.\n");
-        // Libère le superviseur si la vente n'est pas ajoutée
         liberer_superviseur(id_superviseur);
         return;
     }
 
-    // Prépare le message de création de vente (CODE=8)
-    unsigned char msg[1+2+4+4];
-    msg[0] = 8; // CODE
-    write_uint16_be(id_superviseur, msg+1); // ID
-    write_uint32_be(numv, msg+3);           // NUMV
-    write_uint32_be(prix_initial, msg+7);   // PRIX
+    printf("[DEBUG] Nouvelle vente démarrée NUMV=%u\n", numv);
 
-    // Prépare l'adresse de multidiffusion IPv6
+    // 📡 Prépare le message CODE 8 à envoyer
+    unsigned char msg[1+2+4+4];
+    msg[0] = 8;
+    write_uint16_be(id_superviseur, msg+1);
+    write_uint32_be(numv, msg+3);
+    write_uint32_be(prix_initial, msg+7);
+
     struct sockaddr_in6 addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin6_family = AF_INET6;
     addr.sin6_port = htons(ENCHERES_PORT);
     inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
 
-    // Crée une socket UDP IPv6
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (sock < 0) {
         if (mode_verbeux)
@@ -357,7 +369,6 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
         return;
     }
 
-    // Envoie le message sur le réseau
     int sent = sendto(sock, msg, sizeof(msg), 0, (struct sockaddr*)&addr, sizeof(addr));
     if (sent != sizeof(msg)) {
         if (mode_verbeux)
@@ -373,6 +384,7 @@ void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_supervis
         printf("[INFO] Vente créée : NUMV=%u, ID superviseur=%u, prix initial=%u\n", numv, id_superviseur, prix_initial);
     }
 }
+
 
 // Diffuse le début d'une vente aux enchères en multicast (CODE 8)
 void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial)

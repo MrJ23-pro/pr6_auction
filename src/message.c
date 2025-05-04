@@ -10,6 +10,9 @@
 #include <arpa/inet.h>
 #include <assert.h>
 
+extern uint16_t mon_tcp_port; // Port TCP local du serveur
+extern uint16_t mon_id;       // ID du pair
+
 
 // CODE 3 : Envoi d'une demande de découverte (multicast)
 void handle_code3_discovery(int sockfd, struct sockaddr_in6 *mcast_addr, uint32_t local_id, uint16_t local_port)
@@ -32,14 +35,18 @@ void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t 
     Message msg = {0};
     assert(dest_addr != NULL);
     msg.code = 4;
-    msg.id = htonl(local_id);
-    msg.port = htons(local_port);
+
+    // 🟡 Utilise les bonnes valeurs globales
+    msg.id = htonl(mon_id);
+    msg.port = htons(mon_tcp_port);
+
     ssize_t sent = sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)dest_addr, sizeof(*dest_addr));
     if (sent != sizeof(msg)) {
         extern int mode_verbeux;
         if (mode_verbeux) perror("[ERREUR] sendto (CODE 4)");
     }
 }
+
 
 // CODE 5 : Ajout d'un pair à la PeerList (intégration via TCP)
 void handle_code5_join(int tcp_fd, PeerList *plist, Peer *new_peer)

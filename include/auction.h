@@ -18,7 +18,9 @@ typedef struct {
     uint16_t id_meilleur_encherisseur; // ID du meilleur enchérisseur actuel
     bool active;                     // État de la vente (en cours/terminée)
     time_t derniere_activite;        // Timestamp de la dernière activité
-    int duree_expiration;            // Durée maximale sans nouvelle enchère (secondes)
+    int duree_expiration;  
+    bool code11_envoye;          // Durée maximale sans nouvelle enchère (secondes)
+    bool code12_envoye;
 } Auction;
 
 // Prototypes des fonctions de gestion d'une vente aux enchères
@@ -46,3 +48,4 @@ void handle_code_12(const unsigned char *msg, size_t msg_len);
 void superviseur_check_fin_vente();
 
 #endif // AUCTION_H
+

@@ -20,3 +20,4 @@ int create_tcp_server(int* port); // Prend un pointeur pour mettre à jour le po
 int connect_to_peer(const char* ipv6_addr, int port);
 
 #endif
+
