@@ -42,7 +42,7 @@ int create_multicast_socket(const char* multicast_ip, int port) {
     // Rejoindre le groupe multicast
     struct ipv6_mreq mreq;
     inet_pton(AF_INET6, multicast_ip, &mreq.ipv6mr_multiaddr);
-    mreq.ipv6mr_interface = if_nametoindex("en0"); // Utilise l'interface WiFi sur Mac
+    mreq.ipv6mr_interface = if_nametoindex("eth0"); // Utilise l'interface Ethernet sur Linux
     if (mreq.ipv6mr_interface == 0) {
         fprintf(stderr, "[ERREUR] Interface en0 introuvable pour le multicast IPv6 !\n");
         close(sock);
