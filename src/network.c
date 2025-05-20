@@ -5,6 +5,9 @@
 #include <arpa/inet.h>
 #include <stdint.h>
 #include <net/if.h>
+#include <stdlib.h>
+#include <openssl/ssl.h>
+#include <openssl/err.h>
 #include "../include/network.h"
 
 #define MULTICAST_GROUP "ff02::1" // ✅ Groupe multicast standard IPv6
@@ -130,4 +133,176 @@ int connect_to_peer(const char* ipv6_addr, int port) {
     }
 
     return sock;
+}
+
+// Initialisation de la bibliothèque OpenSSL
+void init_openssl(void) {
+    SSL_load_error_strings();
+    OpenSSL_add_ssl_algorithms();
+}
+
+// Nettoyage de la bibliothèque OpenSSL
+void cleanup_openssl(void) {
+    EVP_cleanup();
+}
+
+// Création d'un contexte SSL pour le serveur
+SSL_CTX *create_server_context(void) {
+    const SSL_METHOD *method;
+    SSL_CTX *ctx;
+
+    method = TLS_server_method();
+    ctx = SSL_CTX_new(method);
+    if (!ctx) {
+        perror("Unable to create SSL context");
+        ERR_print_errors_fp(stderr);
+        exit(EXIT_FAILURE);
+    }
+
+    // Configurer les certificats
+    if (SSL_CTX_use_certificate_file(ctx, "keys/certificate.pem", SSL_FILETYPE_PEM) <= 0) {
+        ERR_print_errors_fp(stderr);
+        exit(EXIT_FAILURE);
+    }
+
+    if (SSL_CTX_use_PrivateKey_file(ctx, "keys/key.pem", SSL_FILETYPE_PEM) <= 0) {
+        ERR_print_errors_fp(stderr);
+        exit(EXIT_FAILURE);
+    }
+
+    return ctx;
+}
+
+// Création d'un contexte SSL pour le client
+SSL_CTX *create_client_context(void) {
+    const SSL_METHOD *method;
+    SSL_CTX *ctx;
+
+    method = TLS_client_method();
+    ctx = SSL_CTX_new(method);
+    if (!ctx) {
+        perror("Unable to create SSL context");
+        ERR_print_errors_fp(stderr);
+        exit(EXIT_FAILURE);
+    }
+
+    return ctx;
+}
+
+// Création d'un serveur TLS
+int create_tls_server(int* port, SSL_CTX **ctx) {
+    int server_socket = create_tcp_server(port);
+    if (server_socket < 0) {
+        return -1;
+    }
+
+    *ctx = create_server_context();
+    return server_socket;
+}
+
+// Accepter une connexion TLS entrante
+TLSConnection *accept_tls_connection(int server_socket, SSL_CTX *ctx) {
+    struct sockaddr_in6 addr;
+    socklen_t len = sizeof(addr);
+    
+    int client_socket = accept(server_socket, (struct sockaddr*)&addr, &len);
+    if (client_socket < 0) {
+        perror("accept() failed");
+        return NULL;
+    }
+
+    TLSConnection *conn = malloc(sizeof(TLSConnection));
+    if (!conn) {
+        perror("malloc failed");
+        close(client_socket);
+        return NULL;
+    }
+
+    conn->socket = client_socket;
+    conn->ctx = ctx;
+    conn->ssl = SSL_new(ctx);
+    SSL_set_fd(conn->ssl, client_socket);
+
+    if (SSL_accept(conn->ssl) <= 0) {
+        ERR_print_errors_fp(stderr);
+        SSL_free(conn->ssl);
+        close(client_socket);
+        free(conn);
+        return NULL;
+    }
+
+    return conn;
+}
+
+// Connexion TLS à un pair
+TLSConnection *connect_tls_to_peer(const char* ipv6_addr, int port) {
+    int sock = socket(AF_INET6, SOCK_STREAM, 0);
+    if (sock < 0) {
+        perror("socket() failed");
+        return NULL;
+    }
+
+    struct sockaddr_in6 addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin6_family = AF_INET6;
+    addr.sin6_port = htons(port);
+    inet_pton(AF_INET6, ipv6_addr, &addr.sin6_addr);
+
+    if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        perror("connect() failed");
+        close(sock);
+        return NULL;
+    }
+
+    TLSConnection *conn = malloc(sizeof(TLSConnection));
+    if (!conn) {
+        perror("malloc failed");
+        close(sock);
+        return NULL;
+    }
+
+    conn->socket = sock;
+    conn->ctx = create_client_context();
+    conn->ssl = SSL_new(conn->ctx);
+    SSL_set_fd(conn->ssl, sock);
+
+    if (SSL_connect(conn->ssl) <= 0) {
+        ERR_print_errors_fp(stderr);
+        SSL_free(conn->ssl);
+        SSL_CTX_free(conn->ctx);
+        close(sock);
+        free(conn);
+        return NULL;
+    }
+
+    return conn;
+}
+
+// Lire des données via TLS
+int tls_read(TLSConnection *conn, void *buffer, size_t len) {
+    return SSL_read(conn->ssl, buffer, len);
+}
+
+// Écrire des données via TLS
+int tls_write(TLSConnection *conn, const void *buffer, size_t len) {
+    return SSL_write(conn->ssl, buffer, len);
+}
+
+// Fermer une connexion TLS
+void tls_close(TLSConnection *conn) {
+    if (!conn) return;
+    
+    if (conn->ssl) {
+        SSL_shutdown(conn->ssl);
+        SSL_free(conn->ssl);
+    }
+    
+    if (conn->socket >= 0) {
+        close(conn->socket);
+    }
+    
+    // Ne pas libérer ctx ici car il peut être partagé entre plusieurs connexions
+    // Le contexte doit être libéré séparément avec SSL_CTX_free quand il n'est plus nécessaire
+    
+    free(conn);
 }

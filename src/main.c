@@ -24,6 +24,9 @@ int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
 
 int main() {
+    // Initialisation d'OpenSSL pour TLS
+    init_openssl();
+    
     // Génère une paire de clés ED25519 si besoin
     generate_ed25519_keypair();
     int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
@@ -69,13 +72,15 @@ int main() {
     #define TIMEOUT 10
     #define PING_INTERVAL 5
 
-    int tcp_sock = create_tcp_server(&mon_tcp_port);
-    if (tcp_sock < 0) {
-        perror("Erreur création socket TCP");
+    // Création du serveur TLS au lieu de TCP
+    SSL_CTX *server_ctx = NULL;
+    int tls_sock = create_tls_server(&mon_tcp_port, &server_ctx);
+    if (tls_sock < 0) {
+        perror("Erreur création socket TLS");
         close(udp_sock);
         return 1;
     }
-    printf("[INFO] Serveur TCP écoute sur le port %d\n", mon_tcp_port);
+    printf("[INFO] Serveur TLS écoute sur le port %d\n", mon_tcp_port);
 
 
     while (1) {
@@ -84,8 +89,8 @@ int main() {
         FD_SET(0, &readfds); // stdin
 
         int maxfd = udp_sock;
-        FD_SET(tcp_sock, &readfds);
-        if (tcp_sock > maxfd) maxfd = tcp_sock;        
+        FD_SET(tls_sock, &readfds);
+        if (tls_sock > maxfd) maxfd = tls_sock;        
         struct timeval tv;
         tv.tv_sec = 1; tv.tv_usec = 0;
         if (select(maxfd+1, &readfds, NULL, NULL, &tv) < 0) break;
@@ -184,21 +189,20 @@ int main() {
             }
         }
 
-        if (FD_ISSET(tcp_sock, &readfds)) {
-            struct sockaddr_in6 client_addr;
-            socklen_t len = sizeof(client_addr);
-            int client_fd = accept(tcp_sock, (struct sockaddr*)&client_addr, &len);
-            if (client_fd >= 0) {
-                printf("[TCP] Connexion acceptée\n");
+        if (FD_ISSET(tls_sock, &readfds)) {
+            // Accepter une connexion TLS entrante
+            TLSConnection *conn = accept_tls_connection(tls_sock, server_ctx);
+            if (conn) {
+                printf("[TLS] Connexion acceptée\n");
                 unsigned char buffer[1024];
-                ssize_t n = recv(client_fd, buffer, sizeof(buffer), 0);
+                ssize_t n = tls_read(conn, buffer, sizeof(buffer));
                 if (n > 0) {
-                    printf("[TCP] Message reçu (%zd octets), CODE=%d\n", n, buffer[0]);
+                    printf("[TLS] Message reçu (%zd octets), CODE=%d\n", n, buffer[0]);
                     // TODO Sprint 3 : traiter CODE 5/7
                 }
-                close(client_fd);
+                tls_close(conn);
             } else {
-                perror("accept()");
+                fprintf(stderr, "[ERREUR] Échec de l'acceptation de la connexion TLS\n");
             }
         }
         
@@ -269,7 +273,16 @@ if (FD_ISSET(0, &readfds)) {
 
     }
 
+    // Libération des ressources
     close(udp_sock);
+    close(tls_sock);
+    if (server_ctx) {
+        SSL_CTX_free(server_ctx);
+    }
+    
+    // Nettoyage d'OpenSSL
+    cleanup_openssl();
+    
     printf("Bye.\n");
     return 0;
 }
