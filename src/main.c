@@ -11,6 +11,7 @@
 #include "peer.h"
 #include "crypto.h"
 #include "protocol.h"
+#include "integrity.h"
 #include <time.h>
 #include <net/if.h>
 #include "retry.h"
@@ -26,6 +27,9 @@ int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 int main() {
     // Initialisation d'OpenSSL pour TLS
     init_openssl();
+    
+    // Initialisation du système de vérification d'intégrité
+    integrity_init();
     
     // Génère une paire de clés ED25519 si besoin
     generate_ed25519_keypair();
@@ -279,6 +283,9 @@ if (FD_ISSET(0, &readfds)) {
     if (server_ctx) {
         SSL_CTX_free(server_ctx);
     }
+    
+    // Nettoyage du système d'intégrité
+    integrity_cleanup();
     
     // Nettoyage d'OpenSSL
     cleanup_openssl();

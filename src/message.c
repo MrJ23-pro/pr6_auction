@@ -1,5 +1,6 @@
 #include "../include/message.h"
 #include "../include/peer.h"
+#include "../include/integrity.h"
 
 #include <string.h>
 #include <arpa/inet.h>
@@ -73,14 +74,40 @@ void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist)
     }
     MsgCode5 msg = {0};
     memcpy(&msg, buf, sizeof(MsgCode5));
+    uint32_t id = ntohl(msg.id);
+    
+    // Vérification de l'intégrité de l'ID et de la clé
+    if (integrity_is_id_used(id)) {
+        // L'ID existe déjà, vérifier si la clé a changé
+        int result = integrity_check_key_change(id, msg.pubkey);
+        if (result != INTEGRITY_OK) {
+            fprintf(stderr, "[ALERTE] %s pour ID %u\n", integrity_error_string(result), id);
+            // On pourrait envoyer un message de rejet ici
+            return;
+        }
+    }
+    
+    // Enregistrer le pair dans le système d'intégrité
+    int result = integrity_register_peer(id, msg.pubkey);
+    if (result != INTEGRITY_OK) {
+        fprintf(stderr, "[ALERTE] %s pour ID %u\n", integrity_error_string(result), id);
+        // On pourrait envoyer un message de rejet ici
+        return;
+    }
+    
+    // Créer et ajouter le pair à la liste
     Peer p = {0};
-    p.id = ntohl(msg.id);
+    p.id = id;
     p.port = ntohs(msg.port);
     memcpy(p.pubkey, msg.pubkey, PUBKEY_SIZE);
+    
     // Affiche la clé publique reçue pour debug
-    printf("[DEBUG] CODE5: Clé publique reçue: ");
-    for (int i = 0; i < PUBKEY_SIZE; ++i) printf("%02x", msg.pubkey[i]);
-    printf("\n");
+    if (mode_verbeux) {
+        printf("[DEBUG] CODE5: Clé publique reçue: ");
+        for (int i = 0; i < PUBKEY_SIZE; ++i) printf("%02x", msg.pubkey[i]);
+        printf("\n");
+    }
+    
     peerlist_add(plist, &p);
 }
 
@@ -156,7 +183,6 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
 
 void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     (void)src;
-    (void)peerlist;
     if (len < 9) { fprintf(stderr, "[CODE1] Message trop court\n"); return; }
     MsgCode1 msg = {0};
     msg.code = buf[0];
@@ -167,13 +193,25 @@ void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
     memcpy(&msg.lsig, buf+7+msg.lmess, 2); msg.lsig = ntohs(msg.lsig);
     if (len < 9 + (size_t)msg.lmess + 2 + (size_t)msg.lsig) { fprintf(stderr, "[CODE1] Signature absente\n"); return; }
     memcpy(msg.sig, buf+9+msg.lmess, msg.lsig);
-    // Vérification (clé publique du pair à récupérer via PeerList)
+    
+    // Récupérer les informations du pair
     Peer *p = peerlist_find_by_id(peerlist, msg.id);
-    if (!p) { fprintf(stderr, "[CODE1] Pair inconnu ID=%u\n", msg.id); return; }
-    if (!verify_message(msg.mess, msg.lmess, msg.sig, msg.lsig, p->pubkey, PUBKEY_SIZE)) {
-        fprintf(stderr, "[CODE1] Signature invalide pour ID=%u\n", msg.id);
+    if (!p) { 
+        fprintf(stderr, "[CODE1] Pair inconnu ID=%u\n", msg.id); 
+        return; 
+    }
+    
+    // Vérification de l'intégrité de l'ID et de la clé
+    int integrity_result = integrity_verify_message(msg.id, p->pubkey, 
+                                                  msg.mess, msg.lmess,
+                                                  msg.sig, msg.lsig);
+    
+    if (integrity_result != INTEGRITY_OK) {
+        fprintf(stderr, "[ALERTE] %s pour ID %u\n", 
+                integrity_error_string(integrity_result), msg.id);
         return;
     }
+    
     if (mode_verbeux) printf("[RECU CODE1] ID=%u, LMESS=%u\n", msg.id, msg.lmess);
     // Traiter le message mess...
 }
