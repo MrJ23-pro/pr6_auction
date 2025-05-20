@@ -11,14 +11,15 @@
 #include "peer.h"
 #include "protocol.h"
 #include <time.h>
+#include <net/if.h>
 #include "retry.h"
 
 #define MCAST_ADDR ENCHERES_IPV6
 #define MCAST_PORT ENCHERES_PORT
 
 int mode_verbeux = 1; // 1 pour debug, 0 sinon
-uint16_t mon_id = 42; // identifiant arbitraire pour ce terminal
-uint16_t mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
+uint32_t mon_id = 42; // identifiant arbitraire pour ce terminal
+int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
 
 int main() {
@@ -44,7 +45,7 @@ int main() {
     // Rejoindre le groupe multicast
     struct ipv6_mreq mreq;
     inet_pton(AF_INET6, MCAST_ADDR, &mreq.ipv6mr_multiaddr);
-    mreq.ipv6mr_interface = 0;
+    mreq.ipv6mr_interface = if_nametoindex("en0"); // Utilise l'interface WiFi sur Mac
     if (setsockopt(udp_sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq)) < 0) {
         perror("join_group"); close(udp_sock); return 1;
     }
@@ -60,14 +61,13 @@ int main() {
     #define TIMEOUT 10
     #define PING_INTERVAL 5
 
-    int port_tcp = 0;
     int tcp_sock = create_tcp_server(&mon_tcp_port);
-if (tcp_sock < 0) {
-    perror("Erreur création socket TCP");
-    close(udp_sock);
-    return 1;
-}
-printf("[INFO] Serveur TCP écoute sur port %d\n", port_tcp);
+    if (tcp_sock < 0) {
+        perror("Erreur création socket TCP");
+        close(udp_sock);
+        return 1;
+    }
+    printf("[INFO] Serveur TCP écoute sur le port %d\n", mon_tcp_port);
 
 
     while (1) {

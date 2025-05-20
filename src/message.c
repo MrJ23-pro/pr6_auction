@@ -10,8 +10,9 @@
 #include <arpa/inet.h>
 #include <assert.h>
 
-extern uint16_t mon_tcp_port; // Port TCP local du serveur
-extern uint16_t mon_id;       // ID du pair
+extern int mon_tcp_port; // Port TCP local du serveur
+extern uint32_t mon_id;       // ID du pair
+extern int mode_verbeux;
 
 
 // CODE 3 : Envoi d'une demande de découverte (multicast)
@@ -32,6 +33,8 @@ void handle_code3_discovery(int sockfd, struct sockaddr_in6 *mcast_addr, uint32_
 // CODE 4 : Réponse à une découverte (unicast)
 void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t local_id, uint16_t local_port)
 {
+    (void)local_id;
+    (void)local_port;
     Message msg = {0};
     assert(dest_addr != NULL);
     msg.code = 4;
@@ -39,7 +42,9 @@ void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t 
     // 🟡 Utilise les bonnes valeurs globales
     msg.id = htonl(mon_id);
     msg.port = htons(mon_tcp_port);
-
+    if (mode_verbeux) {
+        printf("[DEBUG] Envoi CODE 4 avec port TCP = %u\n", mon_tcp_port);
+    }
     ssize_t sent = sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)dest_addr, sizeof(*dest_addr));
     if (sent != sizeof(msg)) {
         extern int mode_verbeux;

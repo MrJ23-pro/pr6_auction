@@ -4,6 +4,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <stdint.h>
+#include <net/if.h>
 #include "../include/network.h"
 
 #define MULTICAST_GROUP "ff02::1" // ✅ Groupe multicast standard IPv6
@@ -41,7 +42,7 @@ int create_multicast_socket(const char* multicast_ip, int port) {
     // Rejoindre le groupe multicast
     struct ipv6_mreq mreq;
     inet_pton(AF_INET6, multicast_ip, &mreq.ipv6mr_multiaddr);
-    mreq.ipv6mr_interface = 0;
+    mreq.ipv6mr_interface = if_nametoindex("en0"); // Utilise l'interface WiFi sur Mac
 
     if (setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq)) < 0) {
         perror("setsockopt(IPV6_JOIN_GROUP) failed");

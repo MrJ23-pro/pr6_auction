@@ -1,4 +1,5 @@
 #include "auction.h"
+void liberer_superviseur(uint16_t id);
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -300,6 +301,7 @@ void write_uint16_be(uint16_t val, unsigned char *buf)
  * - Refuse la création si tous les superviseurs sont occupés
  */
 void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration) {
+    (void)numero_vente;
    // Vérifie si le superviseur local est déjà occupé
 for (int i = 0; i < nb_superviseurs; ++i) {
     if (superviseurs[i].id == mon_id && superviseurs[i].occupe) {
@@ -555,7 +557,7 @@ void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     goto diffuse_rep;
 
 diffuse_rep:
-    // Prépare l'adresse de multidiffusion IPv6
+{
     struct sockaddr_in6 addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin6_family = AF_INET6;
@@ -587,4 +589,5 @@ diffuse_rep:
         else if (rep[0] == 15)
             printf("[INFO] CODE15 envoyé (enchère invalide)\n");
     }
+}
 }

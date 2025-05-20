@@ -29,7 +29,7 @@ void peerlist_init(PeerList *plist);
 void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const unsigned char *pubkey);
 int peerlist_add(PeerList *plist, const Peer *p);
 Peer *peerlist_find_by_id(PeerList *plist, uint32_t id);
-void create_local_peer(Peer *local, uint32_t id, struct in6_addr ip, uint16_t port);
+void create_local_peer(Peer *local, uint32_t id, struct in6_addr ip, int port);
 
 // --- Fonctions P2P robustesse ---
 void peer_send_ping(int udp_sock, Peer *p);

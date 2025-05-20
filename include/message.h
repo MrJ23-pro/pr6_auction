@@ -15,7 +15,7 @@ typedef struct {
 
 // Prototypes des handlers pour l’adhésion réseau
 void handle_code3_discovery(int sockfd, struct sockaddr_in6 *mcast_addr, uint32_t local_id, uint16_t local_port);
-void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t local_id, uint16_t local_port);
+void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t local_id, uint16_t local_port); // (void)local_id; (void)local_port; dans l'implémentation
 void handle_code5_join(int tcp_fd, PeerList *plist, Peer *new_peer);
 void handle_code7_finalize(int tcp_fd, Peer *peer);
 
