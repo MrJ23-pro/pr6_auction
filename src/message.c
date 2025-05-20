@@ -109,7 +109,7 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     return 0;
 }
 
-void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src) {
+void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     if (len < 9) { fprintf(stderr, "[CODE1] Message trop court\n"); return; }
     MsgCode1 msg = {0};
     msg.code = buf[0];
@@ -121,7 +121,7 @@ void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
     if (len < 9 + msg.lmess + 2 + msg.lsig) { fprintf(stderr, "[CODE1] Signature absente\n"); return; }
     memcpy(msg.sig, buf+9+msg.lmess, msg.lsig);
     // Vérification (clé publique du pair à récupérer via PeerList)
-    Peer *p = peerlist_find_by_id(NULL, msg.id); // TODO: passer PeerList
+    Peer *p = peerlist_find_by_id(peerlist, msg.id);
     if (!p) { fprintf(stderr, "[CODE1] Pair inconnu ID=%u\n", msg.id); return; }
     if (!verify_message(msg.mess, msg.lmess, msg.sig, msg.lsig, p->pubkey, PUBKEY_SIZE)) {
         fprintf(stderr, "[CODE1] Signature invalide pour ID=%u\n", msg.id);
@@ -180,7 +180,7 @@ int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     return 0;
 }
 
-void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src) {
+void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     if (len < 10) { fprintf(stderr, "[CODE2] Message trop court\n"); return; }
     MsgCode2 msg = {0};
     msg.code = buf[0];
@@ -198,7 +198,7 @@ void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
         memcpy(msg.signatures[i].sig, buf+pos, msg.signatures[i].lsig); pos += msg.signatures[i].lsig;
     }
     // Vérification signature Q
-    Peer *q = peerlist_find_by_id(NULL, msg.id); // TODO: passer PeerList
+    Peer *q = peerlist_find_by_id(peerlist, msg.id);
     if (!q) { fprintf(stderr, "[CODE2] Q inconnu ID=%u\n", msg.id); return; }
     if (!verify_message(msg.mess, msg.lmess, msg.sig, msg.lsig, q->pubkey, PUBKEY_SIZE)) {
         fprintf(stderr, "[CODE2] Signature Q invalide\n");
@@ -252,7 +252,7 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
     return 0;
 }
 
-void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src) {
+void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     if (len < 6) { fprintf(stderr, "[CODE20] Message trop court\n"); return; }
     MsgCode20 msg = {0};
     msg.code = buf[0];

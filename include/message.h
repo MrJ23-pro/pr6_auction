@@ -68,8 +68,8 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
 int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigned char *mess, uint16_t lmess, uint8_t nb, const uint32_t *ids, const uint16_t *lsigs, const unsigned char sigs[][SIG_SIZE]);
 int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, const uint32_t *ids, const uint16_t *lsigs, const unsigned char sigs[][SIG_SIZE]);
 
-void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src);
-void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src);
-void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src);
+void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
+void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
+void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
 
 #endif // MESSAGE_H

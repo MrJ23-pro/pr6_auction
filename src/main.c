@@ -120,11 +120,11 @@ int main() {
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 // --- Gestion consensus (messages signés)
                 if (buf[0] == 1) {
-                    handle_code1(buf, n, &src, &peerlist);
+                    handle_code1(buf, n, &src);
                 } else if (buf[0] == 2) {
-                    handle_code2(buf, n, &src, &peerlist);
+                    handle_code2(buf, n, &src);
                 } else if (buf[0] == 20) {
-                    handle_code20(buf, n, &src, &peerlist);
+                    handle_code20(buf, n, &src);
                 } else if (buf[0] == 8 && n >= 11) {
                     uint16_t id; uint32_t numv, prix;
                     memcpy(&id, buf+1, 2); id = ntohs(id);
