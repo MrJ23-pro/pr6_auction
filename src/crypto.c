@@ -9,6 +9,63 @@
 #define KEY_PRIV_PATH "keys/private_ed25519.pem"
 #define KEY_PUB_PATH "keys/public_ed25519.pem"
 
+void generate_ed25519_keypair();
+
+int sign_message(const unsigned char *msg, size_t msg_len, unsigned char *sig, size_t *sig_len) {
+    FILE *fpriv = fopen(KEY_PRIV_PATH, "r");
+    if (!fpriv) {
+        perror("[CRYPTO] Erreur ouverture clé privée");
+        return 0;
+    }
+    EVP_PKEY *pkey = PEM_read_PrivateKey(fpriv, NULL, NULL, NULL);
+    fclose(fpriv);
+    if (!pkey) {
+        fprintf(stderr, "[CRYPTO] Erreur lecture clé privée\n");
+        ERR_print_errors_fp(stderr);
+        return 0;
+    }
+    EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
+    if (!mdctx) {
+        EVP_PKEY_free(pkey);
+        return 0;
+    }
+    int ret = 0;
+    if (EVP_DigestSignInit(mdctx, NULL, NULL, NULL, pkey) == 1) {
+        size_t required = 0;
+        if (EVP_DigestSign(mdctx, NULL, &required, msg, msg_len) == 1 && required <= *sig_len) {
+            if (EVP_DigestSign(mdctx, sig, sig_len, msg, msg_len) == 1) {
+                ret = 1;
+            }
+        }
+    }
+    EVP_MD_CTX_free(mdctx);
+    EVP_PKEY_free(pkey);
+    return ret;
+}
+
+int verify_message(const unsigned char *msg, size_t msg_len, const unsigned char *sig, size_t sig_len, const unsigned char *pubkey, size_t pubkey_len) {
+    EVP_PKEY *pkey = NULL;
+    BIO *bio = BIO_new_mem_buf(pubkey, pubkey_len);
+    if (!bio) return 0;
+    pkey = PEM_read_bio_PUBKEY(bio, NULL, NULL, NULL);
+    BIO_free(bio);
+    if (!pkey) return 0;
+    EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
+    if (!mdctx) {
+        EVP_PKEY_free(pkey);
+        return 0;
+    }
+    int ret = 0;
+    if (EVP_DigestVerifyInit(mdctx, NULL, NULL, NULL, pkey) == 1) {
+        if (EVP_DigestVerify(mdctx, sig, sig_len, msg, msg_len) == 1) {
+            ret = 1;
+        }
+    }
+    EVP_MD_CTX_free(mdctx);
+    EVP_PKEY_free(pkey);
+    return ret;
+}
+
 void generate_ed25519_keypair() {
     EVP_PKEY_CTX *pctx = EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, NULL);
     if (!pctx) {

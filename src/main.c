@@ -118,7 +118,14 @@ int main() {
             if (n > 0) {
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
-                if (buf[0] == 8 && n >= 11) {
+                // --- Gestion consensus (messages signés)
+                if (buf[0] == 1) {
+                    handle_code1(buf, n, &src, &peerlist);
+                } else if (buf[0] == 2) {
+                    handle_code2(buf, n, &src, &peerlist);
+                } else if (buf[0] == 20) {
+                    handle_code20(buf, n, &src, &peerlist);
+                } else if (buf[0] == 8 && n >= 11) {
                     uint16_t id; uint32_t numv, prix;
                     memcpy(&id, buf+1, 2); id = ntohs(id);
                     memcpy(&numv, buf+3, 4); numv = ntohl(numv);
@@ -144,11 +151,11 @@ int main() {
                     printf("[RECU] Enchère concurrente (CODE 14)\n");
                 } else if (buf[0] == 15 && n >= 11) {
                     printf("[RECU] Enchère invalide (CODE 15)\n");
-                } else if (buf[0] == 3 && n >= 12) {
+                } else if (buf[0] == 3 && n >= 7) { // Correction : 7 octets minimum pour Message
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
                     printf("[RECU] Découverte reçue (JOIN, CODE 3) depuis %s\n", addr_str);
-                } else if (buf[0] == 4 && n >= 12) {
+                } else if (buf[0] == 4 && n >= 7) { // Correction : 7 octets minimum pour Message
                     // CODE 4 reçu : acquitte toute relance CODE 4 en attente de ce pair
                     retry_ack(4, &src);
                     char addr_str[INET6_ADDRSTRLEN];
