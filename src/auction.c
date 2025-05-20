@@ -388,15 +388,20 @@ for (int i = 0; i < nb_superviseurs; ++i) {
 }
 
 
-// Diffuse le début d'une vente aux enchères en multicast (CODE 8)
+// Compteur interne du nombre de ventes initiées par ce pair (unique pour chaque pair)
+static uint32_t cpt = 0;
+
+// Diffuse le début d'une vente aux enchères en multicast (CODE 7)
 void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial)
 {
-    // Génère le numéro unique NUMV (ID superviseur sur 16 bits + compteur local sur 16 bits)
-    static uint32_t cpt = 0; // Compteur interne statique propre à la fonction
+    // Génère le numéro de vente unique : concaténation de l'identifiant du pair et de cpt (ex: mon_id=123, cpt=1 => numv=1231)
     cpt++;
-    uint32_t numv = ((uint32_t)id_superviseur << 16) | (cpt & 0xFFFF);
+    char numv_str[32];
+    snprintf(numv_str, sizeof(numv_str), "%u%u", mon_id, cpt);
+    uint32_t numv = (uint32_t)strtoul(numv_str, NULL, 10);
+    // Exemple : mon_id=123, cpt=1 => numv=1231 (concaténation réelle)
 
-    // Prépare le message CODE 8 : | CODE | ID | NUMV | PRIX |
+    // Prépare le message CODE 7 : | CODE | ID | NUMV | PRIX |
     unsigned char msg[1 + 2 + 4 + 4];
     msg[0] = 8;                               // CODE
     write_uint16_be(id_superviseur, msg + 1); // ID (2 octets)

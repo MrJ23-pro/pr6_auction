@@ -43,6 +43,11 @@ int create_multicast_socket(const char* multicast_ip, int port) {
     struct ipv6_mreq mreq;
     inet_pton(AF_INET6, multicast_ip, &mreq.ipv6mr_multiaddr);
     mreq.ipv6mr_interface = if_nametoindex("en0"); // Utilise l'interface WiFi sur Mac
+    if (mreq.ipv6mr_interface == 0) {
+        fprintf(stderr, "[ERREUR] Interface en0 introuvable pour le multicast IPv6 !\n");
+        close(sock);
+        return -1;
+    }
 
     if (setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq)) < 0) {
         perror("setsockopt(IPV6_JOIN_GROUP) failed");

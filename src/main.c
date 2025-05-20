@@ -9,6 +9,7 @@
 #include "network.h"
 #include "message.h"
 #include "peer.h"
+#include "crypto.h"
 #include "protocol.h"
 #include <time.h>
 #include <net/if.h>
@@ -23,6 +24,8 @@ int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
 
 int main() {
+    // Génère une paire de clés ED25519 si besoin
+    generate_ed25519_keypair();
     int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (udp_sock < 0) { perror("socket"); return 1; }
 
@@ -46,6 +49,11 @@ int main() {
     struct ipv6_mreq mreq;
     inet_pton(AF_INET6, MCAST_ADDR, &mreq.ipv6mr_multiaddr);
     mreq.ipv6mr_interface = if_nametoindex("en0"); // Utilise l'interface WiFi sur Mac
+    if (mreq.ipv6mr_interface == 0) {
+        fprintf(stderr, "[ERREUR] Interface en0 introuvable pour le multicast IPv6 !\n");
+        close(udp_sock);
+        return 1;
+    }
     if (setsockopt(udp_sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq)) < 0) {
         perror("join_group"); close(udp_sock); return 1;
     }
