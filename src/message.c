@@ -110,15 +110,17 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
 }
 
 void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
+    (void)src;
+    (void)peerlist;
     if (len < 9) { fprintf(stderr, "[CODE1] Message trop court\n"); return; }
     MsgCode1 msg = {0};
     msg.code = buf[0];
     memcpy(&msg.id, buf+1, 4); msg.id = ntohl(msg.id);
     memcpy(&msg.lmess, buf+5, 2); msg.lmess = ntohs(msg.lmess);
-    if (len < 9 + msg.lmess) { fprintf(stderr, "[CODE1] Message incomplet\n"); return; }
+    if (len < 9 + (size_t)msg.lmess) { fprintf(stderr, "[CODE1] Message incomplet\n"); return; }
     memcpy(msg.mess, buf+7, msg.lmess);
     memcpy(&msg.lsig, buf+7+msg.lmess, 2); msg.lsig = ntohs(msg.lsig);
-    if (len < 9 + msg.lmess + 2 + msg.lsig) { fprintf(stderr, "[CODE1] Signature absente\n"); return; }
+    if (len < 9 + (size_t)msg.lmess + 2 + (size_t)msg.lsig) { fprintf(stderr, "[CODE1] Signature absente\n"); return; }
     memcpy(msg.sig, buf+9+msg.lmess, msg.lsig);
     // Vérification (clé publique du pair à récupérer via PeerList)
     Peer *p = peerlist_find_by_id(peerlist, msg.id);
@@ -181,12 +183,14 @@ int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
 }
 
 void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
+    (void)src;
+    (void)peerlist;
     if (len < 10) { fprintf(stderr, "[CODE2] Message trop court\n"); return; }
     MsgCode2 msg = {0};
     msg.code = buf[0];
     memcpy(&msg.id, buf+1, 4); msg.id = ntohl(msg.id);
     memcpy(&msg.lmess, buf+5, 2); msg.lmess = ntohs(msg.lmess);
-    if (len < 10 + msg.lmess) { fprintf(stderr, "[CODE2] Message incomplet\n"); return; }
+    if (len < 10 + (size_t)msg.lmess) { fprintf(stderr, "[CODE2] Message incomplet\n"); return; }
     memcpy(msg.mess, buf+7, msg.lmess);
     memcpy(&msg.lsig, buf+7+msg.lmess, 2); msg.lsig = ntohs(msg.lsig);
     size_t pos = 9 + msg.lmess;
@@ -253,6 +257,8 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
 }
 
 void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
+    (void)src;
+    (void)peerlist;
     if (len < 6) { fprintf(stderr, "[CODE20] Message trop court\n"); return; }
     MsgCode20 msg = {0};
     msg.code = buf[0];
