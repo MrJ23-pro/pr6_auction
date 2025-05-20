@@ -15,6 +15,21 @@ typedef struct __attribute__((packed)) {
     unsigned char signature[SIG_SIZE]; // Signature ED25519
 } Message;
 
+// Structures pour CODE 5 et CODE 7 avec clé publique
+
+typedef struct __attribute__((packed)) {
+    uint8_t code; // = 5
+    uint32_t id;  // ID du pair qui rejoint
+    uint16_t port; // Port du pair
+    unsigned char pubkey[PUBKEY_SIZE]; // Clé publique du pair
+} MsgCode5;
+
+typedef struct __attribute__((packed)) {
+    uint8_t code; // = 7
+    uint32_t id;  // ID du pair confirmé
+    unsigned char pubkey[PUBKEY_SIZE]; // Clé publique du pair
+} MsgCode7;
+
 // Prototypes des handlers pour l’adhésion réseau
 void handle_code3_discovery(int sockfd, struct sockaddr_in6 *mcast_addr, uint32_t local_id, uint16_t local_port);
 void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t local_id, uint16_t local_port); // (void)local_id; (void)local_port; dans l'implémentation

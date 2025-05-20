@@ -57,19 +57,64 @@ void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t 
 void handle_code5_join(int tcp_fd, PeerList *plist, Peer *new_peer)
 {
     peerlist_add(plist, new_peer);
-    // Envoie une confirmation (CODE 7)
-    Message msg = {0};
+    // Envoie une confirmation (CODE 7) avec la clé publique
+    MsgCode7 msg = {0};
     msg.code = 7;
     msg.id = new_peer->id;
+    memcpy(msg.pubkey, new_peer->pubkey, PUBKEY_SIZE);
     send(tcp_fd, &msg, sizeof(msg), 0);
+}
+
+// Handler réception CODE 5 (depuis le buffer réseau)
+void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist) {
+    if (len < sizeof(MsgCode5)) {
+        fprintf(stderr, "[CODE5] Message trop court\n");
+        return;
+    }
+    MsgCode5 msg = {0};
+    memcpy(&msg, buf, sizeof(MsgCode5));
+    Peer p = {0};
+    p.id = ntohl(msg.id);
+    p.port = ntohs(msg.port);
+    memcpy(p.pubkey, msg.pubkey, PUBKEY_SIZE);
+    // Affiche la clé publique reçue pour debug
+    printf("[DEBUG] CODE5: Clé publique reçue: ");
+    for (int i = 0; i < PUBKEY_SIZE; ++i) printf("%02x", msg.pubkey[i]);
+    printf("\n");
+    peerlist_add(plist, &p);
+}
+
+// Handler réception CODE 7 (depuis le buffer réseau)
+void handle_code7_receive(const unsigned char *buf, size_t len, PeerList *plist) {
+    if (len < sizeof(MsgCode7)) {
+        fprintf(stderr, "[CODE7] Message trop court\n");
+        return;
+    }
+    MsgCode7 msg = {0};
+    memcpy(&msg, buf, sizeof(MsgCode7));
+    Peer *p = peerlist_find_by_id(plist, ntohl(msg.id));
+    if (!p) {
+        Peer np = {0};
+        np.id = ntohl(msg.id);
+        memcpy(np.pubkey, msg.pubkey, PUBKEY_SIZE);
+        peerlist_add(plist, &np);
+        p = peerlist_find_by_id(plist, np.id);
+    } else {
+        memcpy(p->pubkey, msg.pubkey, PUBKEY_SIZE);
+    }
+    printf("[DEBUG] CODE7: Clé publique reçue: ");
+    for (int i = 0; i < PUBKEY_SIZE; ++i) printf("%02x", msg.pubkey[i]);
+    printf("\n");
 }
 
 // CODE 7 : Finalisation de l'intégration (confirmation via TCP)
 void handle_code7_finalize(int tcp_fd, Peer *peer)
 {
-    Message msg = {0};
+    // Envoie CODE 7 avec la clé publique
+    MsgCode7 msg = {0};
     msg.code = 7;
     msg.id = peer->id;
+    memcpy(msg.pubkey, peer->pubkey, PUBKEY_SIZE);
     send(tcp_fd, &msg, sizeof(msg), 0);
 }
 
