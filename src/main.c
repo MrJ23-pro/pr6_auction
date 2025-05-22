@@ -227,6 +227,10 @@ if (!log_fp || !err_fp) {
                         // Initialiser le nom du produit avec une valeur par défaut
                         snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
                         ajouter_vente(&vente);
+                        
+                        // Afficher un message informatif sur la vente reçue
+                        printf("[SALE] Nouvelle vente NUMV=%u à %d€ de Pair ID=%u\n", numv, prix, id);
+                        
                         if (mode_verbeux)
                             verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u PRODUIT='%s' (ajouté à ventes_actives)\n", 
                                          numv, id, prix, vente.nom_produit);
@@ -363,6 +367,11 @@ if (FD_ISSET(0, &readfds)) {
         vente.code12_envoye = false;
         strcpy(vente.nom_produit, nom_produit);
         ajouter_vente(&vente);
+        
+        // Afficher des messages informatifs sur la vente
+        printf("[SALE] Vente lancée NUMV=%u à %d€ pour '%s'\n", numv, prix, nom_produit);
+        printf("[SUPERVISOR] Je suis superviseur de cette vente\n");
+        
         log_info("[ENVOYE] START envoyé pour '%s' au prix initial de %d\n", nom_produit, prix);
 
     } else if (strncmp(cmd_upper, "BID", 3) == 0) {
