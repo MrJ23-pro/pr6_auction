@@ -173,7 +173,7 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     memcpy(buf + 7 + lmess, &msg.lsig, 2);
     memcpy(buf + 9 + lmess, msg.sig, sig_len);
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
-    if (sent != len) {
+    if (sent < 0 || sent != (ssize_t)len) {
         perror("[ERREUR] sendto (CODE 1)");
         return -1;
     }
@@ -257,7 +257,7 @@ int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
         memcpy(buf + pos, msg.signatures[i].sig, lsigs[i]); pos += lsigs[i];
     }
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
-    if (sent != len) {
+    if (sent < 0 || (size_t)sent != len) {
         perror("[ERREUR] sendto (CODE 2)");
         return -1;
     }
@@ -331,7 +331,7 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
         memcpy(buf + pos, msg.signatures[i].sig, lsigs[i]); pos += lsigs[i];
     }
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
-    if (sent != len) {
+    if (sent < 0 || (size_t)sent != len) {
         perror("[ERREUR] sendto (CODE 20)");
         return -1;
     }
