@@ -350,11 +350,12 @@ if (FD_ISSET(0, &readfds)) {
         log_info("[ENVOYE] BID envoyé\n");
 
     } else if (strncmp(cmd_upper, "SHOW", 4) == 0) {
-        log_info("=== Enchères actives ===\n");
+        printf("=== Enchères actives ===\n");
+        int nb_affichees = 0;
         for (int i = 0; i < nb_ventes_actives; ++i) {
             Auction* v = &ventes_actives[i];
             if (!v->active) continue;
-            log_info("NUMV=%u | PRODUIT='%s' | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
+            printf("NUMV=%u | PRODUIT='%s' | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
                    v->numero_vente,
                    v->nom_produit,
                    v->prix_courant,
@@ -363,6 +364,10 @@ if (FD_ISSET(0, &readfds)) {
                    v->code11_envoye ? "OUI" : "NON",
                    v->code12_envoye ? "OUI" : "NON",
                    time(NULL) - v->derniere_activite);
+            nb_affichees++;
+        }
+        if (nb_affichees == 0) {
+            printf("Aucune enchère active.\n");
         }
 
     } else if (strncmp(cmd_upper, "QUIT", 4) == 0) {
