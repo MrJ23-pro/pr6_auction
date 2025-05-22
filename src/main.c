@@ -41,6 +41,18 @@ int main(int argc, char *argv[]) {
     if (mon_id == 42) mon_id = 65535; // Éviter l'ID 42 qui est réservé pour les tests
     printf("[INFO] ID généré pour ce terminal : %u\n", mon_id);
     printf("[INFO] Rejoint le système via pair ID=%u\n", mon_id);
+    
+    // Initialiser join_effectue à true pour que l'utilisateur n'ait pas à faire JOIN explicitement
+    join_effectue = true;
+    
+    // Effectuer un JOIN automatique au démarrage
+    printf("[INFO] JOIN automatique effectué au démarrage\n");
+    struct sockaddr_in6 mcast_addr = {0};
+    mcast_addr.sin6_family = AF_INET6;
+    mcast_addr.sin6_port = htons(MCAST_PORT);
+    inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+    handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
+    retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
     // Vérifie si --verbose est activé
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
@@ -177,11 +189,19 @@ if (!log_fp || !err_fp) {
 
         // Réception message réseau
         if (FD_ISSET(udp_sock, &readfds)) {
-            unsigned char buf[64];
+            // Réception d'un message UDP
             struct sockaddr_in6 src;
             socklen_t slen = sizeof(src);
+            unsigned char buf[1024];
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
             if (n > 0) {
+                // Traiter uniquement les messages CODE 3 (JOIN) et CODE 4 (réponse à JOIN) si join_effectue est false
+                if (!join_effectue && buf[0] != 3 && buf[0] != 4) {
+                    // Ignorer les autres messages si JOIN n'a pas été effectué
+                    verbose_printf("[INFO] Message CODE %d ignoré (JOIN non effectué)\n", buf[0]);
+                    continue;
+                }
+                
                 verbose_printf("[PROTO] handle_peer_protocol appelé\n");
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
