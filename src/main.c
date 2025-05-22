@@ -183,8 +183,24 @@ if (!log_fp || !err_fp) {
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
             if (n > 0) {
                 verbose_printf("[PROTO] handle_peer_protocol appelé\n");
-                // Gestion protocoles pairs (PING/ACK/INACTIF)
+                
+                // Toujours traiter les messages CODE 3 et CODE 4 (nécessaires pour rejoindre le système)
+                if (buf[0] == 3 || buf[0] == 4) {
+                    handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
+                    continue; // Passer à l'itération suivante
+                }
+                
+                // Si le terminal n'a pas rejoint le système, ignorer tous les autres messages
+                if (!join_effectue) {
+                    if (mode_verbeux) {
+                        verbose_printf("[IGNORE] Message CODE %d ignoré car terminal non joint au système\n", buf[0]);
+                    }
+                    continue; // Ignorer ce message
+                }
+                
+                // Gestion protocoles pairs (PING/ACK/INACTIF) si le terminal a rejoint
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
+                
                 // --- Gestion consensus (messages signés)
                 if (buf[0] == 1) {
                     handle_code1(buf, n, &src, &peerlist);
