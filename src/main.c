@@ -26,12 +26,18 @@ FILE *err_fp = NULL;
 #define MCAST_ADDR ENCHERES_IPV6
 #define MCAST_PORT ENCHERES_PORT
 
-uint32_t mon_id = 42; // identifiant arbitraire pour ce terminal
+uint32_t mon_id; // sera généré aléatoirement au démarrage
 int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
 
 int main(int argc, char *argv[]) {
     printf("[DEBUG] Entrée dans main()\n");
+    
+    // Générer un ID aléatoire entre 1 et 65535 (sauf 42 qui est réservé pour les tests)
+    srand(time(NULL) ^ getpid());
+    mon_id = 1 + (rand() % 65534);
+    if (mon_id == 42) mon_id = 65535; // Éviter l'ID 42 qui est réservé pour les tests
+    printf("[INFO] ID généré pour ce terminal : %u\n", mon_id);
     // Vérifie si --verbose est activé
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
