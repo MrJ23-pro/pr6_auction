@@ -11,6 +11,7 @@
 void peer_send_ping(int udp_sock, Peer *p) {
     uint8_t msg[1] = {16};
     sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
+    p->last_ping = time(NULL);
     verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
 }
 
@@ -22,12 +23,17 @@ void peer_mark_inactive(Peer *p) {
 
 // Boucle utilitaire pour pinger tous les pairs actifs
 void peer_ping_all(int udp_sock, PeerList *plist) {
+    time_t now = time(NULL);
     for (int i = 0; i < plist->count; ++i) {
-    if (plist->peers[i].actif) {
-        peer_send_ping(udp_sock, &plist->peers[i]);
-        verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
+        if (plist->peers[i].actif) {
+            // Vérifie si le dernier ping a été envoyé il y a plus de 5 secondes
+            if (now - plist->peers[i].last_ping >= 5) {
+                peer_send_ping(udp_sock, &plist->peers[i]);
+                plist->peers[i].last_ping = now;
+                verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
+            }
+        }
     }
-  }
 }
 
 // Recherche un Peer par adresse
@@ -51,6 +57,7 @@ void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const un
     p->addr.sin6_addr = ip;
     p->addr.sin6_port = htons(port);
     p->last_seen = time(NULL);
+    p->last_ping = 0;  // Initialise à 0 pour permettre le premier ping immédiatement
     p->actif = 1;
     p->id = id;
     p->ip = ip;

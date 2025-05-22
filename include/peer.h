@@ -15,6 +15,7 @@ typedef struct {
     unsigned char pubkey[PUBKEY_SIZE];  // Clé publique (pour extensions futures)
     struct sockaddr_in6 addr;           // Adresse complète (pour envoi direct)
     time_t last_seen;                   // Dernière activité (ACK)
+    time_t last_ping;                   // Dernier envoi de ping
     int actif;                          // 1 = actif, 0 = inactif
 } Peer;
 
