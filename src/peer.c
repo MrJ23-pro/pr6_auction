@@ -36,12 +36,10 @@ void peer_ping_all(int udp_sock, PeerList *plist) {
         }
         
         if (plist->peers[i].actif) {
-            // Vérifie si le dernier ping a été envoyé il y a plus de 5 secondes
-            if (now - plist->peers[i].last_ping >= 5) {
-                peer_send_ping(udp_sock, &plist->peers[i]);
-                plist->peers[i].last_ping = now;
-                verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
-            }
+            // Envoie un ping à chaque pair actif (la fréquence est contrôlée par la boucle principale)
+            peer_send_ping(udp_sock, &plist->peers[i]);
+            plist->peers[i].last_ping = now;
+            verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
         }
     }
 }
