@@ -391,8 +391,8 @@ verbose_printf("[DEBUG] Nouvelle vente démarrée NUMV=%u\n", numv);
 // Compteur interne du nombre de ventes initiées par ce pair (unique pour chaque pair)
 static uint32_t cpt = 0;
 
-// Diffuse le début d'une vente aux enchères en multicast (CODE 7)
-void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial)
+// Diffuse le début d'une vente aux enchères en multicast (CODE 8)
+void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial, const char* nom_produit)
 {
     // Génère le numéro de vente unique : concaténation de l'identifiant du pair et de cpt (ex: mon_id=123, cpt=1 => numv=1231)
     cpt++;
@@ -401,7 +401,9 @@ void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t pri
     uint32_t numv = (uint32_t)strtoul(numv_str, NULL, 10);
     // Exemple : mon_id=123, cpt=1 => numv=1231 (concaténation réelle)
 
-    // Prépare le message CODE 7 : | CODE | ID | NUMV | PRIX |
+    // Prépare le message CODE 8 : | CODE | ID | NUMV | PRIX |
+    // Note: Le nom du produit n'est pas inclus dans le protocole réseau actuel
+    // Il est stocké localement dans la structure Auction
     unsigned char msg[1 + 2 + 4 + 4];
     msg[0] = 8;                               // CODE
     write_uint16_be(id_superviseur, msg + 1); // ID (2 octets)
@@ -412,7 +414,9 @@ void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t pri
     // Mode verbeux : affiche les détails de l'envoi
     if (mode_verbeux)
     {
-        verbose_printf("[INFO] Diffusion CODE8 : NUMV=%u, ID=%u, PRIX=%u\n", numv, id_superviseur, prix_initial);    }
+        verbose_printf("[INFO] Diffusion CODE8 : NUMV=%u, ID=%u, PRIX=%u, PRODUIT='%s'\n", 
+                      numv, id_superviseur, prix_initial, nom_produit);
+    }
 }
 
 // Diffuse une enchère (CODE 9) sur le réseau

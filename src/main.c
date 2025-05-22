@@ -270,7 +270,17 @@ if (!log_fp || !err_fp) {
 if (FD_ISSET(0, &readfds)) {
     if (!fgets(cmd, sizeof(cmd), stdin)) break;
 
-    if (strncmp(cmd, "JOIN", 4) == 0) {
+    // Convertir la commande en majuscules pour la rendre insensible à la casse
+    char cmd_upper[128];
+    strncpy(cmd_upper, cmd, sizeof(cmd_upper));
+    cmd_upper[sizeof(cmd_upper)-1] = '\0'; // S'assurer que la chaîne est terminée
+    
+    // Convertir en majuscules
+    for (int i = 0; cmd_upper[i]; i++) {
+        cmd_upper[i] = toupper(cmd_upper[i]);
+    }
+
+    if (strncmp(cmd_upper, "JOIN", 4) == 0) {
         log_info("-> Découverte du réseau (JOIN)...\n");
         struct sockaddr_in6 mcast_addr = {0};
         mcast_addr.sin6_family = AF_INET6;
@@ -280,8 +290,34 @@ if (FD_ISSET(0, &readfds)) {
         retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
         log_info("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
 
-    } else if (strncmp(cmd, "START", 5) == 0) {
-        int prix = atoi(cmd+6);
+    } else if (strncmp(cmd_upper, "START", 5) == 0) {
+        char nom_produit[64] = "";
+        int prix = 0;
+        
+        // Extraire le nom du produit (entre guillemets) et le prix
+        char *debut_nom = strchr(cmd, '"');
+        if (debut_nom) {
+            // Format: START "Nom du produit" prix
+            char *fin_nom = strchr(debut_nom + 1, '"');
+            if (fin_nom) {
+                size_t longueur = fin_nom - debut_nom - 1;
+                if (longueur < sizeof(nom_produit)) {
+                    strncpy(nom_produit, debut_nom + 1, longueur);
+                    nom_produit[longueur] = '\0';
+                    prix = atoi(fin_nom + 1);
+                }
+            }
+        } else {
+            // Format ancien: START prix
+            prix = atoi(cmd + 6);
+            strcpy(nom_produit, "Produit sans nom");
+        }
+        
+        if (prix <= 0) {
+            log_info("Usage: START \"Nom du produit\" <prix>\n");
+            continue;
+        }
+        
         Auction vente;
         vente.numero_vente = ((uint32_t)mon_id << 16) | (rand() & 0xFFFF); // générateur local
         vente.id_superviseur = mon_id;
@@ -293,12 +329,13 @@ if (FD_ISSET(0, &readfds)) {
         vente.duree_expiration = 30;
         vente.code11_envoye = false;
         vente.code12_envoye = false;
+        strcpy(vente.nom_produit, nom_produit);
         ajouter_vente(&vente);
 
-        broadcast_auction_start(udp_sock, mon_id, prix);
-        log_info("[ENVOYE] START envoyé\n");
+        broadcast_auction_start(udp_sock, mon_id, prix, nom_produit);
+        log_info("[ENVOYE] START envoyé pour '%s' au prix initial de %d\n", nom_produit, prix);
 
-    } else if (strncmp(cmd, "BID", 3) == 0) {
+    } else if (strncmp(cmd_upper, "BID", 3) == 0) {
         uint32_t numv, prix;
         if (sscanf(cmd+4, "%u %u", &numv, &prix) != 2) {
             log_info("Usage: BID <numv> <prix>\n");
@@ -307,13 +344,14 @@ if (FD_ISSET(0, &readfds)) {
         broadcast_bid(udp_sock, mon_id, numv, prix);
         log_info("[ENVOYE] BID envoyé\n");
 
-    } else if (strncmp(cmd, "SHOW", 4) == 0) {
+    } else if (strncmp(cmd_upper, "SHOW", 4) == 0) {
         log_info("=== Enchères actives ===\n");
         for (int i = 0; i < nb_ventes_actives; ++i) {
             Auction* v = &ventes_actives[i];
             if (!v->active) continue;
-            log_info("NUMV=%u | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
+            log_info("NUMV=%u | PRODUIT='%s' | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
                    v->numero_vente,
+                   v->nom_produit,
                    v->prix_courant,
                    v->id_superviseur,
                    v->id_meilleur_encherisseur,
@@ -322,7 +360,7 @@ if (FD_ISSET(0, &readfds)) {
                    time(NULL) - v->derniere_activite);
         }
 
-    } else if (strncmp(cmd, "QUIT", 4) == 0) {
+    } else if (strncmp(cmd_upper, "QUIT", 4) == 0) {
         break;
 
     } else {
