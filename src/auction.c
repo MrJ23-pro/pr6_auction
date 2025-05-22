@@ -392,7 +392,8 @@ verbose_printf("[DEBUG] Nouvelle vente démarrée NUMV=%u\n", numv);
 static uint32_t cpt = 0;
 
 // Diffuse le début d'une vente aux enchères en multicast (CODE 8)
-void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial, const char* nom_produit)
+// Retourne le numéro de vente généré
+uint32_t broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t prix_initial, const char* nom_produit)
 {
     // Génère le numéro de vente unique : concaténation de l'identifiant du pair et de cpt (ex: mon_id=123, cpt=1 => numv=1231)
     cpt++;
@@ -417,6 +418,9 @@ void broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t pri
         verbose_printf("[INFO] Diffusion CODE8 : NUMV=%u, ID=%u, PRIX=%u, PRODUIT='%s'\n", 
                       numv, id_superviseur, prix_initial, nom_produit);
     }
+    
+    // Retourne le numéro de vente généré pour être utilisé localement
+    return numv;
 }
 
 // Diffuse une enchère (CODE 9) sur le réseau

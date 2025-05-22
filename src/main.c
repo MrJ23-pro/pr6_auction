@@ -342,8 +342,14 @@ if (FD_ISSET(0, &readfds)) {
             continue;
         }
         
+        // Création d'une nouvelle enchère
+        // Le numéro de vente sera généré par broadcast_auction_start
+        // et retourné pour être utilisé localement
+        uint32_t numv = broadcast_auction_start(udp_sock, mon_id, prix, nom_produit);
+        
+        // Création de l'enchère locale avec le même numéro
         Auction vente;
-        vente.numero_vente = ((uint32_t)mon_id << 16) | (rand() & 0xFFFF); // générateur local
+        vente.numero_vente = numv;
         vente.id_superviseur = mon_id;
         vente.prix_initial = prix;
         vente.prix_courant = prix;
@@ -355,8 +361,6 @@ if (FD_ISSET(0, &readfds)) {
         vente.code12_envoye = false;
         strcpy(vente.nom_produit, nom_produit);
         ajouter_vente(&vente);
-
-        broadcast_auction_start(udp_sock, mon_id, prix, nom_produit);
         log_info("[ENVOYE] START envoyé pour '%s' au prix initial de %d\n", nom_produit, prix);
 
     } else if (strncmp(cmd_upper, "BID", 3) == 0) {
