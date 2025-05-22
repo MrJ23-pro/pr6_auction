@@ -21,10 +21,20 @@ void peer_mark_inactive(Peer *p) {
     verbose_printf("[PEER] Pair ID=%u marqué comme inactif\n", p->id);
 }
 
+// Variable externe déclarée dans main.c
+extern uint32_t mon_id;
+
 // Boucle utilitaire pour pinger tous les pairs actifs
 void peer_ping_all(int udp_sock, PeerList *plist) {
     time_t now = time(NULL);
     for (int i = 0; i < plist->count; ++i) {
+        // Ne pas pinger soi-même
+        if (plist->peers[i].id == mon_id) {
+            // Mise à jour de last_seen pour éviter de se marquer comme inactif
+            plist->peers[i].last_seen = now;
+            continue;
+        }
+        
         if (plist->peers[i].actif) {
             // Vérifie si le dernier ping a été envoyé il y a plus de 5 secondes
             if (now - plist->peers[i].last_ping >= 5) {
