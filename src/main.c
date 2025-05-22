@@ -29,6 +29,8 @@ FILE *err_fp = NULL;
 uint32_t mon_id; // sera généré aléatoirement au démarrage
 int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
+// Variable pour suivre si JOIN a été effectué
+bool join_effectue = false;
 
 int main(int argc, char *argv[]) {
     printf("[DEBUG] Entrée dans main()\n");
@@ -323,6 +325,14 @@ if (FD_ISSET(0, &readfds)) {
     }
 
     if (strncmp(cmd_upper, "JOIN", 4) == 0) {
+        // Vérifier si un paramètre est fourni pour JOIN (numéro de vente spécifique)
+        uint32_t vente_specifique = 0;
+        if (sscanf(cmd+5, "%u", &vente_specifique) == 1) {
+            printf("[INFO] Tentative de rejoindre la vente spécifique NUMV=%u\n", vente_specifique);
+            // TODO: Implémenter la logique pour rejoindre une vente spécifique
+            // Pour l'instant, on fait un JOIN normal
+        }
+        
         log_info("-> Découverte du réseau (JOIN)...\n");
         struct sockaddr_in6 mcast_addr = {0};
         mcast_addr.sin6_family = AF_INET6;
@@ -331,8 +341,17 @@ if (FD_ISSET(0, &readfds)) {
         handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
         retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
         log_info("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
+        
+        // Marquer que JOIN a été effectué
+        join_effectue = true;
 
     } else if (strncmp(cmd_upper, "START", 5) == 0) {
+        // Vérifier si JOIN a été effectué
+        if (!join_effectue) {
+            printf("[ERREUR] Vous devez d'abord rejoindre le réseau avec la commande JOIN\n");
+            continue;
+        }
+        
         char nom_produit[64] = "";
         int prix = 0;
         
@@ -387,6 +406,12 @@ if (FD_ISSET(0, &readfds)) {
         log_info("[ENVOYE] START envoyé pour '%s' au prix initial de %d\n", nom_produit, prix);
 
     } else if (strncmp(cmd_upper, "BID", 3) == 0) {
+        // Vérifier si JOIN a été effectué
+        if (!join_effectue) {
+            printf("[ERREUR] Vous devez d'abord rejoindre le réseau avec la commande JOIN\n");
+            continue;
+        }
+        
         uint32_t numv, prix;
         if (sscanf(cmd+4, "%u %u", &numv, &prix) != 2) {
             log_info("Usage: BID <numv> <prix>\n");
@@ -411,6 +436,12 @@ if (FD_ISSET(0, &readfds)) {
         log_info("[ENVOYE] BID envoyé\n");
 
     } else if (strncmp(cmd_upper, "SHOW", 4) == 0) {
+        // Vérifier si JOIN a été effectué
+        if (!join_effectue) {
+            printf("[ERREUR] Vous devez d'abord rejoindre le réseau avec la commande JOIN\n");
+            continue;
+        }
+        
         printf("=== Enchères actives ===\n");
         int nb_affichees = 0;
         for (int i = 0; i < nb_ventes_actives; ++i) {
