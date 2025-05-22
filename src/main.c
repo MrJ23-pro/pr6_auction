@@ -38,6 +38,7 @@ int main(int argc, char *argv[]) {
     mon_id = 1 + (rand() % 65534);
     if (mon_id == 42) mon_id = 65535; // Éviter l'ID 42 qui est réservé pour les tests
     printf("[INFO] ID généré pour ce terminal : %u\n", mon_id);
+    printf("[INFO] Rejoint le système via pair ID=%u\n", mon_id);
     // Vérifie si --verbose est activé
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
@@ -259,6 +260,7 @@ if (!log_fp || !err_fp) {
     peer_init(&new_peer, id, src.sin6_addr, port, NULL);
     if (peerlist_add(&peerlist, &new_peer) == 0) {
         log_info("[PEER] Pair ID=%u ajouté à la liste (port=%u)\n", id, port);
+        printf("[INFO] Pair ID=%u a rejoint le système\n", id);
     } else {
         log_error("[PEER] Erreur : liste de pairs pleine\n");
     }
