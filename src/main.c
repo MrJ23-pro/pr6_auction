@@ -229,7 +229,7 @@ if (!log_fp || !err_fp) {
                         ajouter_vente(&vente);
                         
                         // Afficher un message informatif sur la vente reçue
-                        printf("[SALE] Nouvelle vente NUMV=%u à %d€ de Pair ID=%u\n", numv, prix, id);
+                        printf("[SALE] Nouvelle vente NUMV=%u à %d€ de Pair ID=%u pour '%s'\n", numv, prix, id, vente.nom_produit);
                         
                         if (mode_verbeux)
                             verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u PRODUIT='%s' (ajouté à ventes_actives)\n", 
