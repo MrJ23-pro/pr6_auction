@@ -5,6 +5,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/select.h>
+#include <ctype.h>    // pour toupper
 #include "auction.h"
 #include "network.h"
 #include "message.h"
@@ -44,15 +45,6 @@ int main(int argc, char *argv[]) {
     
     // Initialiser join_effectue à true pour que l'utilisateur n'ait pas à faire JOIN explicitement
     join_effectue = true;
-    
-    // Effectuer un JOIN automatique au démarrage
-    printf("[INFO] JOIN automatique effectué au démarrage\n");
-    struct sockaddr_in6 mcast_addr = {0};
-    mcast_addr.sin6_family = AF_INET6;
-    mcast_addr.sin6_port = htons(MCAST_PORT);
-    inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
-    handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
-    retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
     // Vérifie si --verbose est activé
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
@@ -115,6 +107,15 @@ mreq.ipv6mr_interface = iface;
 
     log_info("Prêt. Commandes : JOIN , START <prix>, BID <numv> <prix>, QUIT\n");
     fflush(log_fp);
+    
+    // Effectuer un JOIN automatique au démarrage
+    printf("[INFO] JOIN automatique effectué au démarrage\n");
+    struct sockaddr_in6 mcast_addr = {0};
+    mcast_addr.sin6_family = AF_INET6;
+    mcast_addr.sin6_port = htons(MCAST_PORT);
+    inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+    handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
+    retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
 
     fd_set readfds;
     char cmd[128];
