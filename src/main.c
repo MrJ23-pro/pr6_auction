@@ -194,23 +194,42 @@ if (!log_fp || !err_fp) {
                     memcpy(&id, buf+1, 2); id = ntohs(id);
                     memcpy(&numv, buf+3, 4); numv = ntohl(numv);
                     memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    Auction vente;
-                    vente.numero_vente = numv;
-                    vente.id_superviseur = id;
-                    vente.prix_initial = prix;
-                    vente.prix_courant = prix;
-                    vente.id_meilleur_encherisseur = 0;
-                    vente.active = 1;
-                    vente.derniere_activite = time(NULL); // ✅ Ajout essentiel
-                    vente.duree_expiration = 30;          // ✅ Ajout aussi
-                    vente.code11_envoye = false;
-                    vente.code12_envoye = false;
-                    // Initialiser le nom du produit avec une valeur par défaut
-                    snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
-                    ajouter_vente(&vente);
-                    if (mode_verbeux)
-                        verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u PRODUIT='%s' (ajouté à ventes_actives)\n", 
-                                     numv, id, prix, vente.nom_produit);
+                    
+                    // Vérifier si cette enchère existe déjà dans notre liste
+                    bool enchereExisteDeja = false;
+                    for (int i = 0; i < nb_ventes_actives; ++i) {
+                        if (ventes_actives[i].numero_vente == numv || 
+                            (ventes_actives[i].id_superviseur == id && 
+                             ventes_actives[i].prix_initial == prix && 
+                             time(NULL) - ventes_actives[i].derniere_activite < 5)) {
+                            // C'est probablement notre propre enchère qui revient
+                            enchereExisteDeja = true;
+                            if (mode_verbeux)
+                                verbose_printf("[INFO] Ignoré enchère déjà existante NUMV=%u\n", numv);
+                            break;
+                        }
+                    }
+                    
+                    // Si c'est une nouvelle enchère, l'ajouter
+                    if (!enchereExisteDeja) {
+                        Auction vente;
+                        vente.numero_vente = numv;
+                        vente.id_superviseur = id;
+                        vente.prix_initial = prix;
+                        vente.prix_courant = prix;
+                        vente.id_meilleur_encherisseur = 0;
+                        vente.active = 1;
+                        vente.derniere_activite = time(NULL);
+                        vente.duree_expiration = 30;
+                        vente.code11_envoye = false;
+                        vente.code12_envoye = false;
+                        // Initialiser le nom du produit avec une valeur par défaut
+                        snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
+                        ajouter_vente(&vente);
+                        if (mode_verbeux)
+                            verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u PRODUIT='%s' (ajouté à ventes_actives)\n", 
+                                         numv, id, prix, vente.nom_produit);
+                    }
                 }else if (buf[0] == 9 && n >= 11) {
                     // BID reçu : déléguer au module auction
                     handle_incoming_bid(buf, n);
