@@ -15,16 +15,33 @@
 #include <time.h>
 #include <net/if.h>
 #include "retry.h"
+#include <stdarg.h>  // pour vfprintf
+#include "log.h"
+
+
+int mode_verbeux = 0;
+FILE *log_fp = NULL;
+FILE *err_fp = NULL;
 
 #define MCAST_ADDR ENCHERES_IPV6
 #define MCAST_PORT ENCHERES_PORT
 
-int mode_verbeux = 1; // 1 pour debug, 0 sinon
 uint32_t mon_id = 42; // identifiant arbitraire pour ce terminal
 int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
 
-int main() {
+int main(int argc, char *argv[]) {
+    printf("[DEBUG] Entrée dans main()\n");
+    // Vérifie si --verbose est activé
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--verbose") == 0) {
+            mode_verbeux = 1;
+            break;
+        }
+    }
+
+    log_info("[SYSTEM] Fichiers de logs ouverts avec succès.\n");
+
     // Initialisation d'OpenSSL pour TLS
     init_openssl();
     
@@ -33,8 +50,9 @@ int main() {
     
     // Génère une paire de clés ED25519 si besoin
     generate_ed25519_keypair();
+
     int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
-    if (udp_sock < 0) { perror("socket"); return 1; }
+    if (udp_sock < 0) { log_error("[ERREUR] Échec création socket UDP\n"); return 1; }
 
     // Réutilisation d'adresse
     int reuse = 1;
@@ -49,23 +67,33 @@ int main() {
     addr.sin6_port = htons(MCAST_PORT);
     addr.sin6_addr = in6addr_any;
     if (bind(udp_sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        perror("bind"); close(udp_sock); return 1;
+       log_error("[ERREUR] bind() échoué\n"); close(udp_sock); return 1;
     }
 
     // Rejoindre le groupe multicast
     struct ipv6_mreq mreq;
-    inet_pton(AF_INET6, MCAST_ADDR, &mreq.ipv6mr_multiaddr);
-    mreq.ipv6mr_interface = if_nametoindex("eth0"); // Utilise l'interface Ethernet sur Linux
+   inet_pton(AF_INET6, MCAST_ADDR, &mreq.ipv6mr_multiaddr);
+unsigned int iface = if_nametoindex("enp0s3");
+if (iface == 0) iface = if_nametoindex("wlp3s0");
+if (iface == 0) iface = if_nametoindex("eth0");
+if (iface == 0) {
+    fprintf(stderr, "[ERREUR] Aucune interface réseau valide trouvée pour le multicast IPv6 !\n");
+    close(udp_sock);
+    return 1;
+}
+mreq.ipv6mr_interface = iface;
+
     if (mreq.ipv6mr_interface == 0) {
-        fprintf(stderr, "[ERREUR] Interface en0 introuvable pour le multicast IPv6 !\n");
+        log_error("[ERREUR] Interface eth0 introuvable pour le multicast IPv6 !\n");
         close(udp_sock);
         return 1;
     }
     if (setsockopt(udp_sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq)) < 0) {
-        perror("join_group"); close(udp_sock); return 1;
+        log_error("[ERREUR] setsockopt(IPV6_JOIN_GROUP) échoué\n"); close(udp_sock); return 1;
     }
 
-    printf("Prêt. Commandes : JOIN , START <prix>, BID <numv> <prix>, QUIT\n");
+    log_info("Prêt. Commandes : JOIN , START <prix>, BID <numv> <prix>, QUIT\n");
+    fflush(log_fp);
 
     fd_set readfds;
     char cmd[128];
@@ -79,12 +107,32 @@ int main() {
     // Création du serveur TLS au lieu de TCP
     SSL_CTX *server_ctx = NULL;
     int tls_sock = create_tls_server(&mon_tcp_port, &server_ctx);
+    log_info("[INFO] TLS sock = %d, port = %d\n", tls_sock, mon_tcp_port);
     if (tls_sock < 0) {
-        perror("Erreur création socket TLS");
+        log_error("[ERREUR] Erreur création socket TLS\n");
         close(udp_sock);
         return 1;
     }
-    printf("[INFO] Serveur TLS écoute sur le port %d\n", mon_tcp_port);
+   log_info("[INFO] Serveur TLS écoute sur le port %d\n", mon_tcp_port);
+
+    // Vérifie si --verbose est activé
+for (int i = 1; i < argc; ++i) {
+    if (strcmp(argv[i], "--verbose") == 0) {
+        mode_verbeux = 1;
+        break;
+    }
+}
+
+// Ouvre les fichiers de log
+log_fp = fopen("log.txt", "a");
+err_fp = fopen("error.txt", "a");
+setvbuf(log_fp, NULL, _IOLBF, 0); // Ligne-buffering (flush à chaque \n)
+setvbuf(err_fp, NULL, _IOLBF, 0);
+if (!log_fp || !err_fp) {
+    log_error("[ERREUR] Ouverture des fichiers de logs échouée\n");
+    return 1;
+}
+
 
 
     while (1) {
@@ -110,7 +158,7 @@ int main() {
                 peer_mark_inactive(&peerlist.peers[i]);
                 uint8_t msg[1] = {18};
                 sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
-                printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+               verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
             }
         }
         // Tick relance UDP CODE 4/7
@@ -125,6 +173,7 @@ int main() {
             socklen_t slen = sizeof(src);
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
             if (n > 0) {
+                verbose_printf("[PROTO] handle_peer_protocol appelé\n");
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 // --- Gestion consensus (messages signés)
@@ -150,26 +199,26 @@ int main() {
                     vente.duree_expiration = 30;          // ✅ Ajout aussi
                     ajouter_vente(&vente);
                     if (mode_verbeux)
-                        printf("[RECU] START: NUMV=%u ID=%u PRIX=%u (ajouté à ventes_actives)\n", numv, id, prix);
+                        verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u (ajouté à ventes_actives)\n", numv, id, prix);
                 }else if (buf[0] == 9 && n >= 11) {
                     // BID reçu : déléguer au module auction
                     handle_incoming_bid(buf, n);
                 } else if (buf[0] == 10 && n >= 11) {
-                    printf("[RECU] Enchère acceptée (CODE 10)\n");
+                   log_info("[RECU] Enchère acceptée (CODE 10)\n");
                 } else if (buf[0] == 14 && n >= 11) {
-                    printf("[RECU] Enchère concurrente (CODE 14)\n");
+                    log_info("[RECU] Enchère concurrente (CODE 14)\n");
                 } else if (buf[0] == 15 && n >= 11) {
-                    printf("[RECU] Enchère invalide (CODE 15)\n");
+                    log_info("[RECU] Enchère invalide (CODE 15)\n");
                 } else if (buf[0] == 3 && n >= 7) { // Correction : 7 octets minimum pour Message
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
-                    printf("[RECU] Découverte reçue (JOIN, CODE 3) depuis %s\n", addr_str);
+                    log_info("[RECU] Découverte reçue (JOIN, CODE 3) depuis %s\n", addr_str);
                 } else if (buf[0] == 4 && n >= 7) { // Correction : 7 octets minimum pour Message
                     // CODE 4 reçu : acquitte toute relance CODE 4 en attente de ce pair
                     retry_ack(4, &src);
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
-                    printf("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
+                    log_info("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
                     // 🔽 Nouveau : ajoute le pair à la liste
     uint32_t id;
     uint16_t port;
@@ -179,16 +228,16 @@ int main() {
     Peer new_peer;
     peer_init(&new_peer, id, src.sin6_addr, port, NULL);
     if (peerlist_add(&peerlist, &new_peer) == 0) {
-        printf("[PEER] Pair ID=%u ajouté à la liste (port=%u)\n", id, port);
+        log_info("[PEER] Pair ID=%u ajouté à la liste (port=%u)\n", id, port);
     } else {
-        fprintf(stderr, "[PEER] Erreur : liste de pairs pleine\n");
+        log_error("[PEER] Erreur : liste de pairs pleine\n");
     }
                 } else if (buf[0] == 7 && n >= 12) {
                     // CODE 7 reçu : acquitte toute relance CODE 7 en attente de ce pair
                     retry_ack(7, &src);
-                    printf("[RECU] Confirmation TCP reçue (CODE 7)\n");
+                    log_info("[RECU] Confirmation TCP reçue (CODE 7)\n");
                 } else {
-                    printf("[RECU] Message inconnun (code=%d, len=%zd)\n", buf[0], n);
+                    verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
             }
         }
@@ -197,16 +246,16 @@ int main() {
             // Accepter une connexion TLS entrante
             TLSConnection *conn = accept_tls_connection(tls_sock, server_ctx);
             if (conn) {
-                printf("[TLS] Connexion acceptée\n");
+                log_info("[TLS] Connexion TLS acceptée\n");
                 unsigned char buffer[1024];
                 ssize_t n = tls_read(conn, buffer, sizeof(buffer));
                 if (n > 0) {
-                    printf("[TLS] Message reçu (%zd octets), CODE=%d\n", n, buffer[0]);
+                    verbose_printf("[TLS] Message reçu (%zd octets), CODE=%d\n", n, buffer[0]);
                     // TODO Sprint 3 : traiter CODE 5/7
                 }
                 tls_close(conn);
             } else {
-                fprintf(stderr, "[ERREUR] Échec de l'acceptation de la connexion TLS\n");
+                log_error("[ERREUR] Échec de l'acceptation de la connexion TLS\n");
             }
         }
         
@@ -216,14 +265,14 @@ if (FD_ISSET(0, &readfds)) {
     if (!fgets(cmd, sizeof(cmd), stdin)) break;
 
     if (strncmp(cmd, "JOIN", 4) == 0) {
-        printf("-> Découverte du réseau (JOIN)...\n");
+        log_info("-> Découverte du réseau (JOIN)...\n");
         struct sockaddr_in6 mcast_addr = {0};
         mcast_addr.sin6_family = AF_INET6;
         mcast_addr.sin6_port = htons(MCAST_PORT);
         inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
         handle_code3_discovery(udp_sock, &mcast_addr, mon_id, MCAST_PORT);
         retry_add(4, &mcast_addr, mon_id, MCAST_PORT);
-        printf("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
+        log_info("Message CODE 3 envoyé (JOIN) + relance CODE 4 armée\n");
 
     } else if (strncmp(cmd, "START", 5) == 0) {
         int prix = atoi(cmd+6);
@@ -241,23 +290,23 @@ if (FD_ISSET(0, &readfds)) {
         ajouter_vente(&vente);
 
         broadcast_auction_start(udp_sock, mon_id, prix);
-        printf("[ENVOYE] START envoyé\n");
+        log_info("[ENVOYE] START envoyé\n");
 
     } else if (strncmp(cmd, "BID", 3) == 0) {
         uint32_t numv, prix;
         if (sscanf(cmd+4, "%u %u", &numv, &prix) != 2) {
-            printf("Usage: BID <numv> <prix>\n");
+            log_info("Usage: BID <numv> <prix>\n");
             continue;
         }
         broadcast_bid(udp_sock, mon_id, numv, prix);
-        printf("[ENVOYE] BID envoyé\n");
+        log_info("[ENVOYE] BID envoyé\n");
 
     } else if (strncmp(cmd, "SHOW", 4) == 0) {
-        printf("=== Enchères actives ===\n");
+        log_info("=== Enchères actives ===\n");
         for (int i = 0; i < nb_ventes_actives; ++i) {
             Auction* v = &ventes_actives[i];
             if (!v->active) continue;
-            printf("NUMV=%u | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
+            log_info("NUMV=%u | PRIX=%u | SUP=%u | MEILLEUR=%u | CODE11=%s | CODE12=%s | Dernière activité=%lds\n",
                    v->numero_vente,
                    v->prix_courant,
                    v->id_superviseur,
@@ -271,7 +320,7 @@ if (FD_ISSET(0, &readfds)) {
         break;
 
     } else {
-        printf("Commande inconnue.\n");
+        log_info("Commande inconnue.\n");
     }
 }
 
@@ -290,6 +339,11 @@ if (FD_ISSET(0, &readfds)) {
     // Nettoyage d'OpenSSL
     cleanup_openssl();
     
-    printf("Bye.\n");
-    return 0;
+    if (log_fp) fclose(log_fp);
+if (err_fp) fclose(err_fp);
+
+log_info("Fermeture du programme. Bye.\n");
+return 0;
+
 }
+

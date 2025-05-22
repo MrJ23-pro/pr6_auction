@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "../include/log.h"
+#include <errno.h>
+
 
 #define MAX_INTEGRITY_RECORDS 32
 #define MAX_KEY_CHANGES 3         // Nombre maximal de changements de clé autorisés
@@ -48,15 +51,14 @@ int integrity_register_peer(uint32_t id, const unsigned char *pubkey) {
             record->last_update = time(NULL);
             record->key_changes++;
             
-            printf("[INTÉGRITÉ] Clé mise à jour pour ID %u (changement #%d)\n", 
-                   id, record->key_changes);
+            verbose_printf("[INTÉGRITÉ] Clé mise à jour pour ID %u (changement #%d)\n", id, record->key_changes);
         }
         return INTEGRITY_OK;
     }
     
     // Nouvel ID, vérifier s'il y a de la place
     if (num_records >= MAX_INTEGRITY_RECORDS) {
-        fprintf(stderr, "[ERREUR] Nombre maximal d'enregistrements d'intégrité atteint\n");
+        log_error("[ERREUR] Nombre maximal d'enregistrements d'intégrité atteint\n");
         return INTEGRITY_ERROR_UNKNOWN_PEER;
     }
     
@@ -68,7 +70,7 @@ int integrity_register_peer(uint32_t id, const unsigned char *pubkey) {
     record->last_update = record->first_seen;
     record->key_changes = 0;
     
-    printf("[INTÉGRITÉ] Nouveau pair enregistré: ID %u\n", id);
+    verbose_printf("[INTÉGRITÉ] Nouveau pair enregistré: ID %u\n", id);
     return INTEGRITY_OK;
 }
 
@@ -114,16 +116,14 @@ int integrity_check_key_change(uint32_t id, const unsigned char *new_pubkey) {
     
     // Vérifier le nombre de changements de clé
     if (record->key_changes >= MAX_KEY_CHANGES) {
-        fprintf(stderr, "[ALERTE] Trop de changements de clé pour ID %u (%d)\n", 
-                id, record->key_changes);
+        log_error("[ALERTE] Trop de changements de clé pour ID %u (%d)\n", id, record->key_changes);
         return INTEGRITY_ERROR_KEY_CHANGED;
     }
     
     // Vérifier l'intervalle entre les changements
     time_t now = time(NULL);
     if (now - record->last_update < KEY_CHANGE_MIN_INTERVAL) {
-        fprintf(stderr, "[ALERTE] Changement de clé trop rapide pour ID %u (%ld secondes)\n", 
-                id, now - record->last_update);
+        log_error("[ALERTE] Changement de clé trop rapide pour ID %u (%ld secondes)\n", id, now - record->last_update);
         return INTEGRITY_ERROR_KEY_CHANGED;
     }
     

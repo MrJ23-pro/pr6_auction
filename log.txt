@@ -1,0 +1,129 @@
+[SYSTEM] Fichiers de logs ouverts avec succès.
+[SYSTEM] Fichiers de logs ouverts avec succès.
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=45965)
+[PEER] Pair ID=42 ajouté à la liste (port=45965)
+[ENVOYE] START envoyé
+=== Enchères actives ===
+NUMV=421 | PRIX=100 | SUP=42 | MEILLEUR=0 | CODE11=NON | CODE12=NON | Dernière activité=11s
+=== Enchères actives ===
+NUMV=2770279 | PRIX=100 | SUP=42 | MEILLEUR=0 | CODE11=NON | CODE12=NON | Dernière activité=23s
+NUMV=421 | PRIX=100 | SUP=42 | MEILLEUR=0 | CODE11=NON | CODE12=NON | Dernière activité=23s
+Usage: BID <numv> <prix>
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=44407)
+[PEER] Pair ID=42 ajouté à la liste (port=44407)
+[ENVOYE] START envoyé
+[ENVOYE] BID envoyé
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[ENVOYE] BID envoyé
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[ENVOYE] START envoyé
+[ENVOYE] BID envoyé
+[ENVOYE] BID envoyé
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[RECU] Enchère invalide (CODE 15)
+[ENVOYE] BID envoyé
+Commande inconnue.
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=46667)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=46667)
+[ENVOYE] START envoyé
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=41927)
+[PEER] Pair ID=42 ajouté à la liste (port=41927)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=38287)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=38287)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=46457)
+[PEER] Pair ID=42 ajouté à la liste (port=46457)
+[ENVOYE] START envoyé
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=40523)
+[PEER] Pair ID=42 ajouté à la liste (port=40523)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=42 ajouté à la liste (port=44011)
+[PEER] Pair ID=42 ajouté à la liste (port=44011)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::a310:3aee:f:dcb0
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::a310:3aee:f:dcb0
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::a310:3aee:f:dcb0
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::a310:3aee:f:dcb0
+[PEER] Pair ID=42 ajouté à la liste (port=43413)
+[PEER] Pair ID=42 ajouté à la liste (port=43413)
+[ENVOYE] START envoyé
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)

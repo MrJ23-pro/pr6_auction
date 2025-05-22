@@ -1,7 +1,12 @@
+# Compilation
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -Iinclude
 LDFLAGS = -lssl -lcrypto
-SRC = src/peer.c src/message.c src/auction.c src/network.c src/retry.c src/protocol.c src/crypto.c src/integrity.c
+
+# Sources principales
+SRC = src/peer.c src/message.c src/auction.c src/network.c \
+      src/retry.c src/protocol.c src/crypto.c src/integrity.c \
+      src/log.c
 MAIN_SRC = src/main.c
 TARGET = auctionp2p
 
@@ -13,6 +18,7 @@ TEST_SECURITY_BASIC = tests/test_security_basic.c
 TEST_INTEGRITY = tests/test_integrity.c
 TEST_TARGETS = test_auction test_security test_security_simple test_security_basic
 
+# Compilation principale
 all: $(TARGET)
 
 $(TARGET): $(SRC) $(MAIN_SRC)
@@ -39,5 +45,6 @@ test: test_auction test_security_basic
 	./test_auction
 	./test_security_basic
 
+# Nettoyage
 clean:
 	rm -f $(TARGET) $(TEST_TARGETS)

@@ -10,6 +10,9 @@
 #include <stdlib.h>
 #include <arpa/inet.h>
 #include <assert.h>
+#include "log.h"
+#include <string.h>  // pour strerror()
+#include <errno.h>
 
 extern int mon_tcp_port; // Port TCP local du serveur
 extern uint32_t mon_id;       // ID du pair
@@ -27,7 +30,7 @@ void handle_code3_discovery(int sockfd, struct sockaddr_in6 *mcast_addr, uint32_
     ssize_t sent = sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)mcast_addr, sizeof(*mcast_addr));
     if (sent != sizeof(msg)) {
         extern int mode_verbeux;
-        if (mode_verbeux) perror("[ERREUR] sendto (CODE 3)");
+        if (mode_verbeux) log_error("[ERREUR] sendto (CODE 3)\n");
     }
 }
 
@@ -43,13 +46,12 @@ void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t 
     // 🟡 Utilise les bonnes valeurs globales
     msg.id = htonl(mon_id);
     msg.port = htons(mon_tcp_port);
-    if (mode_verbeux) {
-        printf("[DEBUG] Envoi CODE 4 avec port TCP = %u\n", mon_tcp_port);
-    }
+    verbose_printf("[DEBUG] Envoi CODE 4 avec port TCP = %u\n", mon_tcp_port);
+
     ssize_t sent = sendto(sockfd, &msg, sizeof(msg), 0, (struct sockaddr *)dest_addr, sizeof(*dest_addr));
     if (sent != sizeof(msg)) {
         extern int mode_verbeux;
-        if (mode_verbeux) perror("[ERREUR] sendto (CODE 4)");
+        if (mode_verbeux) log_error("[ERREUR] sendto (CODE 4)\n");
     }
 }
 
@@ -69,7 +71,7 @@ void handle_code5_join(int tcp_fd, PeerList *plist, Peer *new_peer)
 // Handler réception CODE 5 (depuis le buffer réseau)
 void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist) {
     if (len < sizeof(MsgCode5)) {
-        fprintf(stderr, "[CODE5] Message trop court\n");
+        log_error("[CODE5] Message trop court\n");
         return;
     }
     MsgCode5 msg = {0};
@@ -81,7 +83,7 @@ void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist)
         // L'ID existe déjà, vérifier si la clé a changé
         int result = integrity_check_key_change(id, msg.pubkey);
         if (result != INTEGRITY_OK) {
-            fprintf(stderr, "[ALERTE] %s pour ID %u\n", integrity_error_string(result), id);
+            log_error("[ALERTE] %s pour ID %u\n", integrity_error_string(result), id);
             // On pourrait envoyer un message de rejet ici
             return;
         }
@@ -90,7 +92,7 @@ void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist)
     // Enregistrer le pair dans le système d'intégrité
     int result = integrity_register_peer(id, msg.pubkey);
     if (result != INTEGRITY_OK) {
-        fprintf(stderr, "[ALERTE] %s pour ID %u\n", integrity_error_string(result), id);
+        log_error("[ALERTE] %s pour ID %u\n", integrity_error_string(result), id);
         // On pourrait envoyer un message de rejet ici
         return;
     }
@@ -103,9 +105,9 @@ void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist)
     
     // Affiche la clé publique reçue pour debug
     if (mode_verbeux) {
-        printf("[DEBUG] CODE5: Clé publique reçue: ");
-        for (int i = 0; i < PUBKEY_SIZE; ++i) printf("%02x", msg.pubkey[i]);
-        printf("\n");
+        verbose_printf("[DEBUG] CODE5: Clé publique reçue: ");
+        for (int i = 0; i < PUBKEY_SIZE; ++i) verbose_printf("%02x", msg.pubkey[i]);
+        verbose_printf("\n");
     }
     
     peerlist_add(plist, &p);
@@ -114,7 +116,7 @@ void handle_code5_receive(const unsigned char *buf, size_t len, PeerList *plist)
 // Handler réception CODE 7 (depuis le buffer réseau)
 void handle_code7_receive(const unsigned char *buf, size_t len, PeerList *plist) {
     if (len < sizeof(MsgCode7)) {
-        fprintf(stderr, "[CODE7] Message trop court\n");
+        log_error("[CODE7] Message trop court\n");
         return;
     }
     MsgCode7 msg = {0};
@@ -129,9 +131,9 @@ void handle_code7_receive(const unsigned char *buf, size_t len, PeerList *plist)
     } else {
         memcpy(p->pubkey, msg.pubkey, PUBKEY_SIZE);
     }
-    printf("[DEBUG] CODE7: Clé publique reçue: ");
-    for (int i = 0; i < PUBKEY_SIZE; ++i) printf("%02x", msg.pubkey[i]);
-    printf("\n");
+    verbose_printf("[DEBUG] CODE7: Clé publique reçue: ");
+    for (int i = 0; i < PUBKEY_SIZE; ++i) verbose_printf("%02x", msg.pubkey[i]);
+    verbose_printf("\n");
 }
 
 // CODE 7 : Finalisation de l'intégration (confirmation via TCP)
@@ -160,7 +162,7 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     msg.lsig = SIG_SIZE;
     size_t sig_len = SIG_SIZE;
     if (!sign_message(mess, lmess, msg.sig, &sig_len)) {
-        fprintf(stderr, "[CODE1] Erreur signature\n");
+        log_error("[CODE1] Erreur signature\n");
         return -1;
     }
     msg.lsig = htons(sig_len);
@@ -174,32 +176,29 @@ int send_code1(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     memcpy(buf + 9 + lmess, msg.sig, sig_len);
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
     if (sent != len) {
-        perror("[ERREUR] sendto (CODE 1)");
+        log_error("[ERREUR] sendto (CODE 1)\n");
         return -1;
     }
-    if (mode_verbeux) printf("[ENVOYE CODE1] ID=%u, LMESS=%u, LSIG=%zu\n", id, lmess, sig_len);
+    if (mode_verbeux) verbose_printf("[ENVOYE CODE1] ID=%u, LMESS=%u, LSIG=%zu\n", id, lmess, sig_len);
     return 0;
 }
 
 void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     (void)src;
-    if (len < 9) { fprintf(stderr, "[CODE1] Message trop court\n"); return; }
+    if (len < 9) { log_error("[CODE1] Message trop court\n"); return; }
     MsgCode1 msg = {0};
     msg.code = buf[0];
     memcpy(&msg.id, buf+1, 4); msg.id = ntohl(msg.id);
     memcpy(&msg.lmess, buf+5, 2); msg.lmess = ntohs(msg.lmess);
-    if (len < 9 + (size_t)msg.lmess) { fprintf(stderr, "[CODE1] Message incomplet\n"); return; }
+    if (len < 9 + (size_t)msg.lmess) { log_error("[CODE1] Message incomplet\n"); return; }
     memcpy(msg.mess, buf+7, msg.lmess);
     memcpy(&msg.lsig, buf+7+msg.lmess, 2); msg.lsig = ntohs(msg.lsig);
-    if (len < 9 + (size_t)msg.lmess + 2 + (size_t)msg.lsig) { fprintf(stderr, "[CODE1] Signature absente\n"); return; }
+    if (len < 9 + (size_t)msg.lmess) { log_error("[CODE1] Message incomplet\n"); return; }
     memcpy(msg.sig, buf+9+msg.lmess, msg.lsig);
     
     // Récupérer les informations du pair
     Peer *p = peerlist_find_by_id(peerlist, msg.id);
-    if (!p) { 
-        fprintf(stderr, "[CODE1] Pair inconnu ID=%u\n", msg.id); 
-        return; 
-    }
+    if (!p) { log_error("[CODE1] Pair inconnu ID=%u\n", msg.id); return; }
     
     // Vérification de l'intégrité de l'ID et de la clé
     int integrity_result = integrity_verify_message(msg.id, p->pubkey, 
@@ -207,12 +206,12 @@ void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
                                                   msg.sig, msg.lsig);
     
     if (integrity_result != INTEGRITY_OK) {
-        fprintf(stderr, "[ALERTE] %s pour ID %u\n", 
+        log_error("[ALERTE] %s pour ID %u\n", 
                 integrity_error_string(integrity_result), msg.id);
         return;
     }
     
-    if (mode_verbeux) printf("[RECU CODE1] ID=%u, LMESS=%u\n", msg.id, msg.lmess);
+    if (mode_verbeux) verbose_printf("[RECU CODE1] ID=%u, LMESS=%u\n", msg.id, msg.lmess);
     // Traiter le message mess...
 }
 
@@ -229,7 +228,7 @@ int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     msg.lsig = SIG_SIZE;
     size_t sig_len = SIG_SIZE;
     if (!sign_message(mess, lmess, msg.sig, &sig_len)) {
-        fprintf(stderr, "[CODE2] Erreur signature Q\n");
+        log_error("[CODE2] Erreur signature Q\n");
         return -1;
     }
     msg.lsig = htons(sig_len);
@@ -258,22 +257,22 @@ int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
     }
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
     if (sent != len) {
-        perror("[ERREUR] sendto (CODE 2)");
+        log_error("[ERREUR] sendto (CODE 2): %s\n", strerror(errno));
         return -1;
     }
-    if (mode_verbeux) printf("[ENVOYE CODE2] ID=%u, NB=%u\n", id, nb);
+    if (mode_verbeux) verbose_printf("[ENVOYE CODE2] ID=%u, NB=%u\n", id, nb);
     return 0;
 }
 
 void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     (void)src;
     (void)peerlist;
-    if (len < 10) { fprintf(stderr, "[CODE2] Message trop court\n"); return; }
+    if (len < 10) { log_error("[CODE2] Message trop court\n"); return; }
     MsgCode2 msg = {0};
     msg.code = buf[0];
     memcpy(&msg.id, buf+1, 4); msg.id = ntohl(msg.id);
     memcpy(&msg.lmess, buf+5, 2); msg.lmess = ntohs(msg.lmess);
-    if (len < 10 + (size_t)msg.lmess) { fprintf(stderr, "[CODE2] Message incomplet\n"); return; }
+    if (len < 10 + (size_t)msg.lmess) { log_error("[CODE2] Message incomplet\n"); return; }
     memcpy(msg.mess, buf+7, msg.lmess);
     memcpy(&msg.lsig, buf+7+msg.lmess, 2); msg.lsig = ntohs(msg.lsig);
     size_t pos = 9 + msg.lmess;
@@ -286,18 +285,18 @@ void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
     }
     // Vérification signature Q
     Peer *q = peerlist_find_by_id(peerlist, msg.id);
-    if (!q) { fprintf(stderr, "[CODE2] Q inconnu ID=%u\n", msg.id); return; }
+    if (!q) { log_error("[CODE2] Q inconnu ID=%u\n", msg.id); return; }
     if (!verify_message(msg.mess, msg.lmess, msg.sig, msg.lsig, q->pubkey, PUBKEY_SIZE)) {
-        fprintf(stderr, "[CODE2] Signature Q invalide\n");
+        log_error("[CODE2] Signature Q invalide\n");
         return;
     }
-    if (mode_verbeux) printf("[RECU CODE2] ID=%u, NB=%u\n", msg.id, msg.nb);
+    if (mode_verbeux) verbose_printf("[RECU CODE2] ID=%u, NB=%u\n", msg.id, msg.nb);
     // Vérification des signatures des pairs
     for (int i = 0; i < msg.nb && i < MAX_SIGNATURES; ++i) {
         Peer *p = peerlist_find_by_id(NULL, msg.signatures[i].id); // TODO: PeerList
-        if (!p) { fprintf(stderr, "[CODE2] Pair inconnu ID=%u\n", msg.signatures[i].id); continue; }
+        if (!p) { log_error("[CODE2] Pair inconnu ID=%u\n", msg.signatures[i].id); continue; }
         if (!verify_message(msg.mess, msg.lmess, msg.signatures[i].sig, msg.signatures[i].lsig, p->pubkey, PUBKEY_SIZE)) {
-            fprintf(stderr, "[CODE2] Signature pair ID=%u invalide\n", msg.signatures[i].id);
+            log_error("[CODE2] Signature pair ID=%u invalide\n", msg.signatures[i].id);
         }
     }
     // Traiter le message mess...
@@ -332,17 +331,17 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
     }
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
     if (sent != len) {
-        perror("[ERREUR] sendto (CODE 20)");
+        log_error("[ERREUR] sendto (CODE 20): %s\n", strerror(errno));
         return -1;
     }
-    if (mode_verbeux) printf("[ENVOYE CODE20] ID=%u, NB=%u\n", id, nb);
+    if (mode_verbeux) verbose_printf("[ENVOYE CODE20] ID=%u, NB=%u\n", id, nb);
     return 0;
 }
 
 void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     (void)src;
     (void)peerlist;
-    if (len < 6) { fprintf(stderr, "[CODE20] Message trop court\n"); return; }
+    if (len < 6) { log_error("[CODE20] Message trop court\n"); return; }
     MsgCode20 msg = {0};
     msg.code = buf[0];
     memcpy(&msg.id, buf+1, 4); msg.id = ntohl(msg.id);
@@ -353,11 +352,11 @@ void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
         memcpy(&msg.signatures[i].lsig, buf+pos, 2); msg.signatures[i].lsig = ntohs(msg.signatures[i].lsig); pos += 2;
         memcpy(msg.signatures[i].sig, buf+pos, msg.signatures[i].lsig); pos += msg.signatures[i].lsig;
     }
-    if (mode_verbeux) printf("[RECU CODE20] ID=%u, NB=%u\n", msg.id, msg.nb);
+    if (mode_verbeux) verbose_printf("[RECU CODE20] ID=%u, NB=%u\n", msg.id, msg.nb);
     // Vérification des signatures des pairs
     for (int i = 0; i < msg.nb && i < MAX_SIGNATURES; ++i) {
         Peer *p = peerlist_find_by_id(NULL, msg.signatures[i].id); // TODO: PeerList
-        if (!p) { fprintf(stderr, "[CODE20] Pair inconnu ID=%u\n", msg.signatures[i].id); continue; }
+        if (!p) { log_error("[CODE20] Pair inconnu ID=%u\n", msg.signatures[i].id); continue; }
         // Ici, le message à vérifier doit être connu (ex: stocké localement)
         // if (!verify_message(...)) ...
     }

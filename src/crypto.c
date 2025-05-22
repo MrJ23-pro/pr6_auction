@@ -5,6 +5,10 @@
 #include <openssl/pem.h>
 #include <openssl/err.h>
 #include "../include/crypto.h"
+#include "../include/log.h"
+#include <string.h>  // pour strerror()
+#include <errno.h>
+
 
 #define KEY_PRIV_PATH "keys/private_ed25519.pem"
 #define KEY_PUB_PATH "keys/public_ed25519.pem"
@@ -14,13 +18,13 @@ void generate_ed25519_keypair();
 int sign_message(const unsigned char *msg, size_t msg_len, unsigned char *sig, size_t *sig_len) {
     FILE *fpriv = fopen(KEY_PRIV_PATH, "r");
     if (!fpriv) {
-        perror("[CRYPTO] Erreur ouverture clé privée");
+        log_error("[CRYPTO] Erreur ouverture clé privée: %s\n", strerror(errno));
         return 0;
     }
     EVP_PKEY *pkey = PEM_read_PrivateKey(fpriv, NULL, NULL, NULL);
     fclose(fpriv);
     if (!pkey) {
-        fprintf(stderr, "[CRYPTO] Erreur lecture clé privée\n");
+        log_error("[CRYPTO] Erreur lecture clé privée\n");
         ERR_print_errors_fp(stderr);
         return 0;
     }
@@ -69,7 +73,7 @@ int verify_message(const unsigned char *msg, size_t msg_len, const unsigned char
 void generate_ed25519_keypair() {
     EVP_PKEY_CTX *pctx = EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, NULL);
     if (!pctx) {
-        fprintf(stderr, "[CRYPTO] Erreur création contexte clé\n");
+        log_error("[CRYPTO] Erreur création contexte clé\n");
         ERR_print_errors_fp(stderr);
         exit(1);
     }
@@ -77,7 +81,7 @@ void generate_ed25519_keypair() {
     EVP_PKEY *pkey = NULL;
     if (EVP_PKEY_keygen_init(pctx) <= 0 ||
         EVP_PKEY_keygen(pctx, &pkey) <= 0) {
-        fprintf(stderr, "[CRYPTO] Erreur génération clé ED25519\n");
+        log_error("[CRYPTO] Erreur génération clé ED25519\n");
         ERR_print_errors_fp(stderr);
         EVP_PKEY_CTX_free(pctx);
         exit(1);
@@ -92,16 +96,16 @@ void generate_ed25519_keypair() {
 
     // Sauvegarde la clé privée en PEM
     FILE *fpriv = fopen(KEY_PRIV_PATH, "w");
-    if (!fpriv) { perror(KEY_PRIV_PATH); exit(1); }
+    if (!fpriv) { log_error("[CRYPTO] Erreur ouverture %s: %s\n", KEY_PRIV_PATH, strerror(errno)); exit(1); }
     PEM_write_PrivateKey(fpriv, pkey, NULL, NULL, 0, NULL, NULL);
     fclose(fpriv);
 
     // Sauvegarde la clé publique en PEM
     FILE *fpub = fopen(KEY_PUB_PATH, "w");
-    if (!fpub) { perror(KEY_PUB_PATH); exit(1); }
+    if (!fpub) { log_error("[CRYPTO] Erreur ouverture %s: %s\n", KEY_PUB_PATH, strerror(errno)); exit(1); }
     PEM_write_PUBKEY(fpub, pkey);
     fclose(fpub);
 
     EVP_PKEY_free(pkey);
-    printf("[CRYPTO] Clés ED25519 générées et sauvegardées dans keys/\n");
+    verbose_printf("[CRYPTO] Clés ED25519 générées et sauvegardées dans keys/\n");
 }

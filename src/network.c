@@ -9,6 +9,7 @@
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 #include "../include/network.h"
+#include "log.h"
 
 #define MULTICAST_GROUP "ff02::1" // ✅ Groupe multicast standard IPv6
 #define MULTICAST_PORT 1234       // Port multicast
@@ -18,14 +19,14 @@
 int create_multicast_socket(const char* multicast_ip, int port) {
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (sock < 0) {
-        perror("socket() failed");
+        log_error("[ERREUR] socket() multicast a échoué\n");
         return -1;
     }
 
     // Option pour réutiliser l'adresse
     int reuse = 1;
     if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
-        perror("setsockopt(SO_REUSEADDR) failed");
+        log_error("[ERREUR] setsockopt(SO_REUSEADDR) a échoué\n");
         close(sock);
         return -1;
     }
@@ -37,7 +38,7 @@ int create_multicast_socket(const char* multicast_ip, int port) {
     addr.sin6_addr = in6addr_any;  // Écoute sur toutes les interfaces
 
     if (bind(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        perror("bind() failed");
+        log_error("[ERREUR] bind() multicast a échoué\n");
         close(sock);
         return -1;
     }
@@ -47,13 +48,13 @@ int create_multicast_socket(const char* multicast_ip, int port) {
     inet_pton(AF_INET6, multicast_ip, &mreq.ipv6mr_multiaddr);
     mreq.ipv6mr_interface = if_nametoindex("eth0"); // Utilise l'interface Ethernet sur Linux
     if (mreq.ipv6mr_interface == 0) {
-        fprintf(stderr, "[ERREUR] Interface en0 introuvable pour le multicast IPv6 !\n");
+        log_error("[ERREUR] Interface eth0 introuvable pour le multicast IPv6 !\n");
         close(sock);
         return -1;
     }
 
     if (setsockopt(sock, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq)) < 0) {
-        perror("setsockopt(IPV6_JOIN_GROUP) failed");
+        log_error("[ERREUR] setsockopt(IPV6_JOIN_GROUP) a échoué\n");
         close(sock);
         return -1;
     }
@@ -76,7 +77,7 @@ void send_multicast(int sock, const uint8_t* msg, size_t msg_len, const char* ip
 int create_tcp_server(int* port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
-        perror("socket() TCP failed");
+        log_error("[ERREUR] socket() TCP a échoué\n");
         return -1;
     }
 
@@ -90,7 +91,7 @@ int create_tcp_server(int* port) {
     addr.sin6_addr = in6addr_any;
 
     if (bind(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        perror("bind() TCP failed");
+        log_error("[ERREUR] bind() TCP a échoué\n");
         close(sock);
         return -1;
     }
@@ -103,7 +104,7 @@ int create_tcp_server(int* port) {
     }
 
     if (listen(sock, 5) < 0) {
-        perror("listen() failed");
+        log_error("[ERREUR] listen() TCP a échoué\n");
         close(sock);
         return -1;
     }
@@ -116,7 +117,7 @@ int create_tcp_server(int* port) {
 int connect_to_peer(const char* ipv6_addr, int port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
-        perror("socket() failed");
+        log_error("[ERREUR] socket() TCP pour connexion a échoué\n");
         return -1;
     }
 
@@ -127,7 +128,7 @@ int connect_to_peer(const char* ipv6_addr, int port) {
     inet_pton(AF_INET6, ipv6_addr, &addr.sin6_addr);
 
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        perror("connect() failed");
+        log_error("[ERREUR] connect() au pair a échoué\n");
         close(sock);
         return -1;
     }
@@ -154,18 +155,20 @@ SSL_CTX *create_server_context(void) {
     method = TLS_server_method();
     ctx = SSL_CTX_new(method);
     if (!ctx) {
-        perror("Unable to create SSL context");
+        log_error("[ERREUR] Impossible de créer un contexte SSL serveur\n");
         ERR_print_errors_fp(stderr);
         exit(EXIT_FAILURE);
     }
 
     // Configurer les certificats
-    if (SSL_CTX_use_certificate_file(ctx, "keys/certificate.pem", SSL_FILETYPE_PEM) <= 0) {
-        ERR_print_errors_fp(stderr);
-        exit(EXIT_FAILURE);
-    }
+ if (SSL_CTX_use_certificate_file(ctx, "keys/certificate.pem", SSL_FILETYPE_PEM) <= 0) {
+     log_error("[TLS] Erreur chargement certificat\n");
+     ERR_print_errors_fp(stderr);
+     exit(EXIT_FAILURE);
+ }
 
     if (SSL_CTX_use_PrivateKey_file(ctx, "keys/key.pem", SSL_FILETYPE_PEM) <= 0) {
+        log_error("[TLS] Erreur chargement clé privée\n");
         ERR_print_errors_fp(stderr);
         exit(EXIT_FAILURE);
     }
@@ -181,7 +184,7 @@ SSL_CTX *create_client_context(void) {
     method = TLS_client_method();
     ctx = SSL_CTX_new(method);
     if (!ctx) {
-        perror("Unable to create SSL context");
+        log_error("[TLS] Impossible de créer un contexte SSL client\n");
         ERR_print_errors_fp(stderr);
         exit(EXIT_FAILURE);
     }
@@ -207,13 +210,13 @@ TLSConnection *accept_tls_connection(int server_socket, SSL_CTX *ctx) {
     
     int client_socket = accept(server_socket, (struct sockaddr*)&addr, &len);
     if (client_socket < 0) {
-        perror("accept() failed");
+        log_error("[TLS] Erreur accept() socket\n");
         return NULL;
     }
 
     TLSConnection *conn = malloc(sizeof(TLSConnection));
     if (!conn) {
-        perror("malloc failed");
+        log_error("[TLS] malloc échoué pour TLSConnection\n");
         close(client_socket);
         return NULL;
     }
@@ -224,6 +227,7 @@ TLSConnection *accept_tls_connection(int server_socket, SSL_CTX *ctx) {
     SSL_set_fd(conn->ssl, client_socket);
 
     if (SSL_accept(conn->ssl) <= 0) {
+        log_error("[TLS] SSL_accept échoué\n");
         ERR_print_errors_fp(stderr);
         SSL_free(conn->ssl);
         close(client_socket);
@@ -238,7 +242,7 @@ TLSConnection *accept_tls_connection(int server_socket, SSL_CTX *ctx) {
 TLSConnection *connect_tls_to_peer(const char* ipv6_addr, int port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
-        perror("socket() failed");
+        log_error("[TLS] socket() échoué pour connexion pair\n");
         return NULL;
     }
 
@@ -249,14 +253,14 @@ TLSConnection *connect_tls_to_peer(const char* ipv6_addr, int port) {
     inet_pton(AF_INET6, ipv6_addr, &addr.sin6_addr);
 
     if (connect(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-        perror("connect() failed");
+        log_error("[TLS] connect() échoué vers le pair\n");
         close(sock);
         return NULL;
     }
 
     TLSConnection *conn = malloc(sizeof(TLSConnection));
     if (!conn) {
-        perror("malloc failed");
+        log_error("[TLS] malloc échoué pour TLSConnection\n");
         close(sock);
         return NULL;
     }
@@ -267,6 +271,7 @@ TLSConnection *connect_tls_to_peer(const char* ipv6_addr, int port) {
     SSL_set_fd(conn->ssl, sock);
 
     if (SSL_connect(conn->ssl) <= 0) {
+        log_error("[TLS] SSL_connect échoué\n");
         ERR_print_errors_fp(stderr);
         SSL_free(conn->ssl);
         SSL_CTX_free(conn->ctx);

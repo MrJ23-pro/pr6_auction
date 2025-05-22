@@ -5,24 +5,29 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <sys/socket.h>
+#include "../include/log.h"
 
 // Envoie un PING (CODE 16) à un pair
 void peer_send_ping(int udp_sock, Peer *p) {
     uint8_t msg[1] = {16};
     sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
+    verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
 }
 
 // Marque un pair comme inactif
 void peer_mark_inactive(Peer *p) {
     p->actif = 0;
+    verbose_printf("[PEER] Pair ID=%u marqué comme inactif\n", p->id);
 }
 
 // Boucle utilitaire pour pinger tous les pairs actifs
 void peer_ping_all(int udp_sock, PeerList *plist) {
     for (int i = 0; i < plist->count; ++i) {
-        if (plist->peers[i].actif)
-            peer_send_ping(udp_sock, &plist->peers[i]);
+    if (plist->peers[i].actif) {
+        peer_send_ping(udp_sock, &plist->peers[i]);
+        verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
     }
+  }
 }
 
 // Recherche un Peer par adresse
@@ -56,10 +61,21 @@ void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const un
 
 // Ajoute un Peer à la PeerList (retourne 0 si succès, -1 si plein)
 int peerlist_add(PeerList *plist, const Peer *p) {
+    // Vérifie si le pair existe déjà (même ID ou même adresse)
+    for (int i = 0; i < plist->count; ++i) {
+        if (plist->peers[i].id == p->id ||
+            memcmp(&plist->peers[i].addr, &p->addr, sizeof(struct sockaddr_in6)) == 0) {
+            verbose_printf("[PEERLIST] Pair ID=%u déjà dans la liste, pas ajouté\n", p->id);
+            return -1;
+        }
+    }
+
     if (plist->count >= MAX_PEERS) return -1;
     plist->peers[plist->count++] = *p;
+    verbose_printf("[PEERLIST] Pair ID=%u ajouté à la liste\n", p->id);
     return 0;
 }
+
 
 // Recherche un Peer par id dans la PeerList (retourne pointeur ou NULL)
 Peer *peerlist_find_by_id(PeerList *plist, uint32_t id) {
