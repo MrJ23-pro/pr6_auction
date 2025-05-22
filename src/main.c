@@ -369,6 +369,21 @@ if (FD_ISSET(0, &readfds)) {
             log_info("Usage: BID <numv> <prix>\n");
             continue;
         }
+        
+        // Vérifier si l'utilisateur est le superviseur de cette vente
+        bool est_superviseur = false;
+        for (int i = 0; i < nb_ventes_actives; ++i) {
+            if (ventes_actives[i].numero_vente == numv && ventes_actives[i].id_superviseur == mon_id) {
+                est_superviseur = true;
+                break;
+            }
+        }
+        
+        if (est_superviseur) {
+            printf("Erreur: Vous ne pouvez pas enchérir sur votre propre vente (NUMV=%u)\n", numv);
+            continue;
+        }
+        
         broadcast_bid(udp_sock, mon_id, numv, prix);
         log_info("[ENVOYE] BID envoyé\n");
 

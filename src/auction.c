@@ -473,6 +473,10 @@ void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     if (!vente) {
         if (mode_verbeux) verbose_printf("[ERREUR] Vente NUMV=%u non trouvée ou inactive\n", numv);
         code_reponse = 15; // Vente inconnue
+    } else if (id_encherisseur == vente->id_superviseur) {
+        // Le superviseur ne peut pas enchérir sur sa propre vente
+        if (mode_verbeux) verbose_printf("[ERREUR] Le superviseur (ID=%u) ne peut pas enchérir sur sa propre vente NUMV=%u\n", id_encherisseur, numv);
+        code_reponse = 15; // Enchère invalide (superviseur)
     } else if (prix <= vente->prix_courant) {
         code_reponse = 15; // Enchère trop basse
     } else {
