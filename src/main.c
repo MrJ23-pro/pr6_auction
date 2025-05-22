@@ -190,11 +190,18 @@ if (!log_fp || !err_fp) {
                     handle_code2(buf, n, &src, &peerlist);
                 } else if (buf[0] == 20) {
                     handle_code20(buf, n, &src, &peerlist);
-                } else if (buf[0] == 8 && n >= 11) {
+                } else if (buf[0] == 8 && n >= 12) { // Au moins 12 octets (11 + 1 caractère pour le nom)
                     uint16_t id; uint32_t numv, prix;
                     memcpy(&id, buf+1, 2); id = ntohs(id);
                     memcpy(&numv, buf+3, 4); numv = ntohl(numv);
                     memcpy(&prix, buf+7, 4); prix = ntohl(prix);
+                    
+                    // Récupérer le nom du produit (après les 11 premiers octets)
+                    char nom_produit[64] = "";
+                    if (n > 11) {
+                        strncpy(nom_produit, (char*)(buf + 11), sizeof(nom_produit) - 1);
+                        nom_produit[sizeof(nom_produit) - 1] = '\0'; // S'assurer que la chaîne est terminée
+                    }
                     
                     // Vérifier si cette enchère existe déjà dans notre liste
                     bool enchereExisteDeja = false;
@@ -224,8 +231,13 @@ if (!log_fp || !err_fp) {
                         vente.duree_expiration = 30;
                         vente.code11_envoye = false;
                         vente.code12_envoye = false;
-                        // Initialiser le nom du produit avec une valeur par défaut
-                        snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
+                        // Utiliser le nom du produit reçu ou générer un nom par défaut si vide
+                        if (nom_produit[0] != '\0') {
+                            strncpy(vente.nom_produit, nom_produit, sizeof(vente.nom_produit) - 1);
+                            vente.nom_produit[sizeof(vente.nom_produit) - 1] = '\0';
+                        } else {
+                            snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
+                        }
                         ajouter_vente(&vente);
                         
                         // Afficher un message informatif sur la vente reçue

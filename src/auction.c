@@ -402,15 +402,24 @@ uint32_t broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t
     uint32_t numv = (uint32_t)strtoul(numv_str, NULL, 10);
     // Exemple : mon_id=123, cpt=1 => numv=1231 (concaténation réelle)
 
-    // Prépare le message CODE 8 : | CODE | ID | NUMV | PRIX |
-    // Note: Le nom du produit n'est pas inclus dans le protocole réseau actuel
-    // Il est stocké localement dans la structure Auction
-    unsigned char msg[1 + 2 + 4 + 4];
+    // Prépare le message CODE 8 : | CODE | ID | NUMV | PRIX | NOM_PRODUIT |
+    // Inclure le nom du produit dans le message
+    size_t nom_len = strlen(nom_produit);
+    size_t msg_size = 1 + 2 + 4 + 4 + nom_len + 1; // +1 pour le caractère nul
+    unsigned char *msg = malloc(msg_size);
+    if (!msg) {
+        if (mode_verbeux) verbose_printf("[ERREUR] Impossible d'allouer de la mémoire pour le message\n");
+        return numv;
+    }
+    
     msg[0] = 8;                               // CODE
     write_uint16_be(id_superviseur, msg + 1); // ID (2 octets)
     write_uint32_be(numv, msg + 3);           // NUMV (4 octets)
     write_uint32_be(prix_initial, msg + 7);   // PRIX (4 octets)
-    send_multicast(udp_sock, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    memcpy(msg + 11, nom_produit, nom_len + 1); // NOM_PRODUIT (taille variable + caractère nul)
+    
+    send_multicast(udp_sock, msg, msg_size, ENCHERES_IPV6, ENCHERES_PORT);
+    free(msg);
 
     // Mode verbeux : affiche les détails de l'envoi
     if (mode_verbeux)
