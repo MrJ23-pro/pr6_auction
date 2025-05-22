@@ -203,9 +203,14 @@ if (!log_fp || !err_fp) {
                     vente.active = 1;
                     vente.derniere_activite = time(NULL); // ✅ Ajout essentiel
                     vente.duree_expiration = 30;          // ✅ Ajout aussi
+                    vente.code11_envoye = false;
+                    vente.code12_envoye = false;
+                    // Initialiser le nom du produit avec une valeur par défaut
+                    snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
                     ajouter_vente(&vente);
                     if (mode_verbeux)
-                        verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u (ajouté à ventes_actives)\n", numv, id, prix);
+                        verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u PRODUIT='%s' (ajouté à ventes_actives)\n", 
+                                     numv, id, prix, vente.nom_produit);
                 }else if (buf[0] == 9 && n >= 11) {
                     // BID reçu : déléguer au module auction
                     handle_incoming_bid(buf, n);
