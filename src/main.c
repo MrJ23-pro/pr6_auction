@@ -178,10 +178,19 @@ if (!log_fp || !err_fp) {
 
         // Réception message réseau
         if (FD_ISSET(udp_sock, &readfds)) {
-            unsigned char buf[64];
+            // Réception d'un message UDP
             struct sockaddr_in6 src;
             socklen_t slen = sizeof(src);
+            unsigned char buf[1024];
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
+            
+            // Si l'utilisateur n'a pas fait JOIN, ignorer tous les messages sauf la commande utilisateur
+            if (!join_effectue) {
+                // Ne rien faire avec les messages réseau tant que JOIN n'est pas effectué
+                // Cela empêche complètement le traitement des messages réseau
+                continue;
+            }
+            
             if (n > 0) {
                 verbose_printf("[PROTO] handle_peer_protocol appelé\n");
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
