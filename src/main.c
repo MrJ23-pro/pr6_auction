@@ -173,9 +173,22 @@ if (!log_fp || !err_fp) {
             peer_ping_all(udp_sock, &peerlist);
             last_ping = now;
             
-            // Afficher un message résumé des pings
+            // Afficher un message résumé des pings avec les IDs des pairs
             if (active_peers_before > 0) {
-                printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
+                printf("[PING] Envoi de pings à %d pairs actifs (", active_peers_before);
+                
+                // Ajouter les IDs des pairs actifs
+                int first = 1;
+                for (int i = 0; i < peerlist.count; ++i) {
+                    if (peerlist.peers[i].actif && peerlist.peers[i].id != mon_id) {
+                        if (!first) {
+                            printf(", ");
+                        }
+                        printf("ID=%u", peerlist.peers[i].id);
+                        first = 0;
+                    }
+                }
+                printf(")\n");
             }
         }
         for (int i = 0; i < peerlist.count; ++i) {

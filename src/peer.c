@@ -12,7 +12,8 @@ void peer_send_ping(int udp_sock, Peer *p) {
     uint8_t msg[1] = {16};
     sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
     p->last_ping = time(NULL);
-    verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
+    // Message de ping supprimé pour éviter la redondance
+    // Le message résumé dans main.c est suffisant
 }
 
 // Marque un pair comme inactif
@@ -41,7 +42,7 @@ void peer_ping_all(int udp_sock, PeerList *plist) {
             if (plist->peers[i].last_ping == 0 || (now - plist->peers[i].last_ping) > 5) {
                 peer_send_ping(udp_sock, &plist->peers[i]);
                 plist->peers[i].last_ping = now;
-                verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
+                // Message de ping individuel supprimé pour éviter la redondance
             }
         }
     }
