@@ -189,10 +189,19 @@ if (!log_fp || !err_fp) {
             if (peerlist.peers[i].actif && (now - peerlist.peers[i].last_seen) > TIMEOUT) {
                 // Vérifier si on a envoyé au moins 2 pings avant de marquer comme inactif
                 if ((now - peerlist.peers[i].last_ping) > PING_INTERVAL * 2) {
+                    // Sauvegarder l'ID avant de marquer comme inactif
+                    uint16_t id_inactif = peerlist.peers[i].id;
+                    
+                    // Marquer le pair comme inactif
                     peer_mark_inactive(&peerlist.peers[i]);
+                    
+                    // Envoyer un message CODE 18 pour informer les autres pairs
                     uint8_t msg[1] = {18};
                     sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
-                    verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+                    
+                    // Afficher un message clair pour l'utilisateur
+                    printf("[INFO] Pair ID=%u a quitté le système (inactif)\n", id_inactif);
+                    verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", id_inactif);
                 }
             }
         }
