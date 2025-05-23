@@ -173,7 +173,10 @@ if (!log_fp || !err_fp) {
             peer_ping_all(udp_sock, &peerlist);
             last_ping = now;
             
-            // Ne pas afficher de message pour les pings
+            // Afficher un message résumé des pings
+            if (active_peers_before > 0) {
+                printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
+            }
         }
         for (int i = 0; i < peerlist.count; ++i) {
             // Ne pas vérifier l'inactivité pour soi-même
@@ -323,6 +326,45 @@ if (!log_fp || !err_fp) {
                     // CODE 7 reçu : acquitte toute relance CODE 7 en attente de ce pair
                     retry_ack(7, &src);
                     log_info("[RECU] Confirmation TCP reçue (CODE 7)\n");
+                } else if (buf[0] == 11 && n >= 11) {
+                    // CODE 11 reçu : annonce de fin de vente
+                    uint32_t numv;
+                    uint16_t id;
+                    uint32_t prix;
+                    memcpy(&id, buf+1, 2); id = ntohs(id);
+                    memcpy(&numv, buf+3, 4); numv = ntohl(numv);
+                    memcpy(&prix, buf+7, 4); prix = ntohl(prix);
+                    
+                    // Marquer la vente comme inactive dans notre liste locale
+                    for (int i = 0; i < nb_ventes_actives; ++i) {
+                        if (ventes_actives[i].numero_vente == numv) {
+                            ventes_actives[i].code11_envoye = true;
+                            ventes_actives[i].derniere_activite = time(NULL);
+                            printf("[INFO] Annonce de fin de vente reçue pour NUMV=%u\n", numv);
+                            break;
+                        }
+                    }
+                } else if (buf[0] == 12 && n >= 11) {
+                    // CODE 12 reçu : vente terminée
+                    uint32_t numv;
+                    uint16_t id, gagnant;
+                    uint32_t prix;
+                    memcpy(&id, buf+1, 2); id = ntohs(id);
+                    memcpy(&numv, buf+3, 4); numv = ntohl(numv);
+                    memcpy(&prix, buf+7, 4); prix = ntohl(prix);
+                    memcpy(&gagnant, buf+11, 2); gagnant = ntohs(gagnant);
+                    
+                    // Marquer la vente comme inactive dans notre liste locale
+                    for (int i = 0; i < nb_ventes_actives; ++i) {
+                        if (ventes_actives[i].numero_vente == numv) {
+                            ventes_actives[i].code12_envoye = true;
+                            ventes_actives[i].active = false; // Marquer comme inactive
+                            ventes_actives[i].derniere_activite = time(NULL);
+                            printf("[INFO] Vente NUMV=%u terminée, prix final=%u, gagnant=%u\n", 
+                                   numv, prix, gagnant);
+                            break;
+                        }
+                    }
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
