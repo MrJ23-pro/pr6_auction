@@ -143,13 +143,10 @@ void peerlist_keep_alive(PeerList *plist, uint32_t id) {
             plist->peers[i].last_seen = now;
             plist->peers[i].actif = 1;
 
-            // Affichage anti-spam
-            if (now - last_log_time[i] >= LOG_SPAM_INTERVAL) {
-                if (plist->peers[i].est_superviseur) {
-                    verbose_printf("[PEER] Pair %u est superviseur de ventes actives, maintenu actif\n", id);
-                } else {
-                    verbose_printf("[PEER] Pair %u maintenu actif (délai de grâce après ventes)\n", id);
-                }
+            // Affichage anti-spam - uniquement en mode très verbeux (mode_verbeux > 1)
+            if (mode_verbeux > 1 && now - last_log_time[i] >= LOG_SPAM_INTERVAL) {
+                // Message simplifié pour éviter la confusion
+                verbose_printf("[PEER] Pair %u maintenu actif\n", id);
                 last_log_time[i] = now;
             }
 
