@@ -296,7 +296,9 @@ if (!log_fp || !err_fp) {
     
     Peer new_peer;
     peer_init(&new_peer, id, src.sin6_addr, port, NULL);
-    if (peerlist_add(&peerlist, &new_peer) == 0) {
+    if (id == mon_id) {
+        verbose_printf("[INFO] Ignoré notre propre ID dans CODE 4\n");
+    } else if (peerlist_add(&peerlist, &new_peer) == 0) {
         log_info("[PEER] Pair ID=%u ajouté à la liste (port=%u)\n", id, port);
         // Afficher le message uniquement si l'utilisateur a fait JOIN
         if (join_effectue) {
