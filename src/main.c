@@ -111,8 +111,8 @@ mreq.ipv6mr_interface = iface;
     peerlist_init(&peerlist);
     time_t last_ping = time(NULL);
     retry_init();
-    #define TIMEOUT 30     // Augmenter le délai avant de marquer un pair comme inactif
-    #define PING_INTERVAL 10  // Réduire la fréquence des pings
+    #define TIMEOUT 15     // Délai avant de marquer un pair comme inactif (réduit à 15 secondes)
+    #define PING_INTERVAL 5   // Fréquence des pings (toutes les 5 secondes)
 
     // Création du serveur TLS au lieu de TCP
     SSL_CTX *server_ctx = NULL;
@@ -157,11 +157,23 @@ if (!log_fp || !err_fp) {
         tv.tv_sec = 1; tv.tv_usec = 0;
         if (select(maxfd+1, &readfds, NULL, NULL, &tv) < 0) break;
 
-        // Gestion du ping/timeout pairs (toutes les secondes)
+        // Gestion du ping/timeout pairs (toutes les PING_INTERVAL secondes)
         time_t now = time(NULL);
         if (now - last_ping >= PING_INTERVAL) {
+            // Envoyer des pings seulement si au moins PING_INTERVAL secondes se sont écoulées
+            // Compter le nombre de pairs actifs avant le ping
+            int active_peers_before = 0;
+            for (int i = 0; i < peerlist.count; ++i) {
+                if (peerlist.peers[i].actif && peerlist.peers[i].id != mon_id) {
+                    active_peers_before++;
+                }
+            }
+            
+            // Envoyer les pings
             peer_ping_all(udp_sock, &peerlist);
             last_ping = now;
+            
+            // Ne pas afficher de message pour les pings
         }
         for (int i = 0; i < peerlist.count; ++i) {
             // Ne pas vérifier l'inactivité pour soi-même
@@ -354,7 +366,7 @@ if (FD_ISSET(0, &readfds)) {
         uint32_t vente_specifique = 0;
         if (sscanf(cmd+5, "%u", &vente_specifique) == 1) {
             printf("[INFO] Tentative de rejoindre la vente spécifique NUMV=%u\n", vente_specifique);
-            // TODO: Implémenter la logique pour rejoindre une vente spécifique
+            
         }
         
         log_info("-> Découverte du réseau (JOIN)...\n");
