@@ -111,8 +111,8 @@ mreq.ipv6mr_interface = iface;
     peerlist_init(&peerlist);
     time_t last_ping = time(NULL);
     retry_init();
-    #define TIMEOUT 10
-    #define PING_INTERVAL 5
+    #define TIMEOUT 30     // Augmenter le délai avant de marquer un pair comme inactif
+    #define PING_INTERVAL 10  // Réduire la fréquence des pings
 
     // Création du serveur TLS au lieu de TCP
     SSL_CTX *server_ctx = NULL;
@@ -164,11 +164,21 @@ if (!log_fp || !err_fp) {
             last_ping = now;
         }
         for (int i = 0; i < peerlist.count; ++i) {
+            // Ne pas vérifier l'inactivité pour soi-même
+            if (peerlist.peers[i].id == mon_id) {
+                continue;
+            }
+            
+            // Vérifier si le pair est inactif seulement s'il est marqué comme actif
+            // et s'il n'a pas répondu depuis TIMEOUT secondes
             if (peerlist.peers[i].actif && (now - peerlist.peers[i].last_seen) > TIMEOUT) {
-                peer_mark_inactive(&peerlist.peers[i]);
-                uint8_t msg[1] = {18};
-                sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
-               verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+                // Vérifier si on a envoyé au moins 2 pings avant de marquer comme inactif
+                if ((now - peerlist.peers[i].last_ping) > PING_INTERVAL * 2) {
+                    peer_mark_inactive(&peerlist.peers[i]);
+                    uint8_t msg[1] = {18};
+                    sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
+                    verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+                }
             }
         }
         // Tick relance UDP CODE 4/7

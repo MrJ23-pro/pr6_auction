@@ -36,10 +36,13 @@ void peer_ping_all(int udp_sock, PeerList *plist) {
         }
         
         if (plist->peers[i].actif) {
-            // Envoie un ping à chaque pair actif (la fréquence est contrôlée par la boucle principale)
-            peer_send_ping(udp_sock, &plist->peers[i]);
-            plist->peers[i].last_ping = now;
-            verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
+            // N'envoyer un ping que si le dernier ping a été envoyé il y a plus de 5 secondes
+            // ou si c'est un nouveau pair (last_ping == 0)
+            if (plist->peers[i].last_ping == 0 || (now - plist->peers[i].last_ping) > 5) {
+                peer_send_ping(udp_sock, &plist->peers[i]);
+                plist->peers[i].last_ping = now;
+                verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
+            }
         }
     }
 }
@@ -58,14 +61,19 @@ void peerlist_init(PeerList *plist) {
     plist->count = 0;
 }
 
-// Initialise un Peer avec id, ip, port, pubkey optionnelle ( a utiliser dans le sprint 3)
+// Initialise un Peer avec id, ip, port, pubkey optionnelle
 void peer_init(Peer *p, uint32_t id, struct in6_addr ip, uint16_t port, const unsigned char *pubkey) {
     memset(&(p->addr), 0, sizeof(p->addr));
     p->addr.sin6_family = AF_INET6;
     p->addr.sin6_addr = ip;
     p->addr.sin6_port = htons(port);
-    p->last_seen = time(NULL);
-    p->last_ping = 0;  // Initialise à 0 pour permettre le premier ping immédiatement
+    
+    // Initialiser last_seen et last_ping avec le temps actuel
+    // pour éviter que le pair ne soit marqué comme inactif trop rapidement
+    time_t now = time(NULL);
+    p->last_seen = now;
+    p->last_ping = now;  // Déjà considéré comme pingé
+    
     p->actif = 1;
     p->id = id;
     p->ip = ip;
