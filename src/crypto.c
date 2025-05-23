@@ -16,6 +16,9 @@
 void generate_ed25519_keypair();
 
 int sign_message(const unsigned char *msg, size_t msg_len, unsigned char *sig, size_t *sig_len) {
+    // Afficher un message indiquant qu'un message est en cours de signature
+    printf("[SIGNEE] Signature d'un message en cours...\n");
+    
     FILE *fpriv = fopen(KEY_PRIV_PATH, "r");
     if (!fpriv) {
         log_error("[CRYPTO] Erreur ouverture clé privée: %s\n", strerror(errno));
@@ -39,31 +42,54 @@ int sign_message(const unsigned char *msg, size_t msg_len, unsigned char *sig, s
         if (EVP_DigestSign(mdctx, NULL, &required, msg, msg_len) == 1 && required <= *sig_len) {
             if (EVP_DigestSign(mdctx, sig, sig_len, msg, msg_len) == 1) {
                 ret = 1;
+                // Afficher un message de succès
+                printf("[SIGNEE] Message signé avec succès\n");
             }
         }
     }
+    
+    if (ret == 0) {
+        // Afficher un message d'échec
+        printf("[SIGNEE] Échec de la signature du message\n");
+    }
+    
     EVP_MD_CTX_free(mdctx);
     EVP_PKEY_free(pkey);
     return ret;
 }
 
 int verify_message(const unsigned char *msg, size_t msg_len, const unsigned char *sig, size_t sig_len, const unsigned char *pubkey, size_t pubkey_len) {
+    // Afficher un message indiquant qu'une vérification est en cours
+    printf("[VERIF] Vérification d'une signature en cours...\n");
+    
     EVP_PKEY *pkey = NULL;
     BIO *bio = BIO_new_mem_buf(pubkey, pubkey_len);
-    if (!bio) return 0;
+    if (!bio) {
+        printf("[VERIF] Échec de la vérification: erreur BIO\n");
+        return 0;
+    }
     pkey = PEM_read_bio_PUBKEY(bio, NULL, NULL, NULL);
     BIO_free(bio);
-    if (!pkey) return 0;
+    if (!pkey) {
+        printf("[VERIF] Échec de la vérification: erreur de lecture de la clé publique\n");
+        return 0;
+    }
     EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
     if (!mdctx) {
         EVP_PKEY_free(pkey);
+        printf("[VERIF] Échec de la vérification: erreur de contexte\n");
         return 0;
     }
     int ret = 0;
     if (EVP_DigestVerifyInit(mdctx, NULL, NULL, NULL, pkey) == 1) {
         if (EVP_DigestVerify(mdctx, sig, sig_len, msg, msg_len) == 1) {
             ret = 1;
+            printf("[VERIF] Signature vérifiée avec succès\n");
+        } else {
+            printf("[VERIF] Échec de la vérification: signature invalide\n");
         }
+    } else {
+        printf("[VERIF] Échec de la vérification: erreur d'initialisation\n");
     }
     EVP_MD_CTX_free(mdctx);
     EVP_PKEY_free(pkey);
