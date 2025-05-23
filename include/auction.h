@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <time.h>
+#include "peer.h"
 
 // Structure représentant une vente aux enchères
 
@@ -40,7 +41,8 @@ extern int nb_ventes_actives;
 // Fonctions utilitaires pour les tests
 void write_uint16_be(uint16_t val, unsigned char *buf);
 void write_uint32_be(uint32_t val, unsigned char *buf);
-void handle_incoming_bid(const unsigned char *msg, size_t msg_len);
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len, PeerList *peerlist);
+
 
 // --- Gestion CODE 11/12 (fin de vente)
 void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);
@@ -48,6 +50,10 @@ void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix);
 void handle_code_11(const unsigned char *msg, size_t msg_len);
 void handle_code_12(const unsigned char *msg, size_t msg_len);
 void superviseur_check_fin_vente();
+void send_code_16(uint16_t superviseur_id, uint32_t numv);
+void handle_code_16(const unsigned char *msg, size_t msg_len);
+bool pair_est_superviseur(uint16_t id);
+
 
 #endif // AUCTION_H
 

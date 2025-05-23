@@ -1,14 +1,29 @@
-#include "auction.h"
-void liberer_superviseur(uint16_t id);
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <arpa/inet.h>
 #include <unistd.h>
-#include <time.h>
-#include <stdbool.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/select.h>
+#include "auction.h"
 #include "network.h"
+#include "message.h"
+#include "peer.h"
+#include "crypto.h"
+#include "protocol.h"
+#include "integrity.h"
+#include <time.h>
+#include <net/if.h>
+#include "retry.h"
+#include <stdarg.h>  // pour vfprintf
 #include "log.h"
+#include <ctype.h> // pour toupper
+#include <errno.h> 
+
+// Déclaration anticipée de la fonction de nettoyage
+void nettoyer_ventes_inactives(void);
+void liberer_superviseur(uint16_t id);
+
 
 /**
  * Définition des constantes pour le nombre maximum de ventes et l'adresse de multidiffusion.
@@ -47,6 +62,7 @@ int nb_superviseurs = 0; // À initialiser selon la découverte réseau
  */
 extern uint16_t mon_id; // À définir dans le code principal
 extern int mode_verbeux;       // 0: silencieux, 1: verbeux  pour debugger
+extern PeerList peerlist;
 
 /**
  * Définition des variables statiques pour gérer les ventes.
@@ -163,6 +179,56 @@ void handle_code_11(const unsigned char *msg, size_t msg_len) {
             break;
         }
     }
+    
+    // Nettoyer les ventes inactives après avoir reçu un CODE11
+    nettoyer_ventes_inactives();
+    
+    // Si je suis le superviseur de cette vente, remettre mon flag est_superviseur à 0
+    extern PeerList peerlist;
+    if (id_sup == mon_id) {
+        Peer *me = peerlist_find_by_id(&peerlist, mon_id);
+        if (me) {
+            me->est_superviseur = 0;
+            if (mode_verbeux) {
+                verbose_printf("[PEER] Je ne suis plus superviseur de la vente %u\n", numv);
+            }
+        }
+    }
+}
+
+// Fonction pour supprimer les ventes inactives du tableau ventes_actives
+void nettoyer_ventes_inactives(void) {
+    int i = 0;
+    while (i < nb_ventes_actives) {
+        if (!ventes_actives[i].active) {
+            // Suppression de la vente inactive en déplaçant les éléments suivants
+            if (i < nb_ventes_actives - 1) {
+                memmove(&ventes_actives[i], &ventes_actives[i+1], 
+                       (nb_ventes_actives - i - 1) * sizeof(Auction));
+            }
+            nb_ventes_actives--;
+            if (mode_verbeux) {
+                verbose_printf("[VENTES] Vente inactive supprimée, reste %d ventes\n", nb_ventes_actives);
+            }
+            // Ne pas incrémenter i car on a déplacé un élément à cette position
+        } else {
+            i++;
+        }
+    }
+}
+
+/**
+ * Vérifie si un pair est superviseur d'une vente active
+ * @param id Identifiant du pair à vérifier
+ * @return true si le pair est superviseur d'au moins une vente active, false sinon
+ */
+bool pair_est_superviseur(uint16_t id) {
+    for (int i = 0; i < nb_ventes_actives; i++) {
+        if (ventes_actives[i].active && ventes_actives[i].id_superviseur == id) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Handler réception CODE 12
@@ -183,11 +249,31 @@ void handle_code_12(const unsigned char *msg, size_t msg_len) {
             break;
         }
     }
+    
+    // Nettoyer les ventes inactives après avoir reçu un CODE12
+    nettoyer_ventes_inactives();
+    
+    // Si je suis le superviseur de cette vente, remettre mon flag est_superviseur à 0
+    extern PeerList peerlist;
+    for (int i=0; i<nb_ventes_actives; ++i) {
+        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].id_superviseur == mon_id) {
+            Peer *me = peerlist_find_by_id(&peerlist, mon_id);
+            if (me) {
+                me->est_superviseur = 0;
+                if (mode_verbeux) {
+                    verbose_printf("[PEER] Je ne suis plus superviseur de la vente %u\n", numv);
+                }
+            }
+            break;
+        }
+    }
 }
 
 // Gestion superviseur : timer t3 pour fin de vente
 void superviseur_check_fin_vente() {
     time_t now = time(NULL);
+    bool vente_terminee = false;
+    
     for (int i = 0; i < nb_ventes_actives; ++i) {
         Auction* v = &ventes_actives[i];
         if (!v->active || v->id_superviseur != mon_id)
@@ -210,9 +296,15 @@ void superviseur_check_fin_vente() {
             v->active = false;
             v->code12_envoye = true;
             liberer_superviseur(mon_id);
+            vente_terminee = true;
             if (mode_verbeux)
                 verbose_printf("[INFO] CODE 12 envoyé pour NUMV=%u (fin de vente)\n", v->numero_vente);
         }
+    }
+    
+    // Nettoyer les ventes inactives après chaque vérification
+    if (vente_terminee) {
+        nettoyer_ventes_inactives();
     }
 }
 
@@ -428,6 +520,18 @@ uint32_t broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t
                       numv, id_superviseur, prix_initial, nom_produit);
     }
     
+    // Mettre à jour le flag est_superviseur si c'est moi qui lance la vente
+    extern PeerList peerlist;
+    if (id_superviseur == mon_id) {
+        Peer *me = peerlist_find_by_id(&peerlist, mon_id);
+        if (me) {
+            me->est_superviseur = 1;
+            if (mode_verbeux) {
+                verbose_printf("[PEER] Je suis maintenant superviseur de la vente %u\n", numv);
+            }
+        }
+    }
+    
     // Retourne le numéro de vente généré pour être utilisé localement
     return numv;
 }
@@ -453,7 +557,10 @@ void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32
  * Traite une enchère reçue (message CODE 9 du protocole AuctionP2P).
  * Si la vente se termine, libère le superviseur associé.
  */
-void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
+// Déclaration anticipée de la fonction de nettoyage des ventes inactives
+void nettoyer_ventes_inactives(void);
+
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len, PeerList *peerlist) {
     if (!msg || msg_len < 11 || msg[0] != 9)
         return;
 
@@ -479,34 +586,68 @@ void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
     }
 
     uint8_t code_reponse;
-    if (!vente) {
-        if (mode_verbeux) verbose_printf("[ERREUR] Vente NUMV=%u non trouvée ou inactive\n", numv);
-        code_reponse = 15; // Vente inconnue
-    } else if (id_encherisseur == vente->id_superviseur) {
-        // Le superviseur ne peut pas enchérir sur sa propre vente
-        if (mode_verbeux) verbose_printf("[ERREUR] Le superviseur (ID=%u) ne peut pas enchérir sur sa propre vente NUMV=%u\n", id_encherisseur, numv);
-        code_reponse = 15; // Enchère invalide (superviseur)
-    } else if (prix <= vente->prix_courant) {
-        code_reponse = 15; // Enchère trop basse
-    } else {
-        static time_t last_bid_time = 0;
-        static uint32_t last_bid_numv = 0;
-        time_t now = time(NULL);
 
-        if (vente->prix_courant != vente->prix_initial &&
-            last_bid_numv == numv && (now - last_bid_time) < 1) {
-            code_reponse = 14; // Enchère concurrente
+    if (!vente) {
+        if (mode_verbeux)
+            verbose_printf("[ERREUR] Vente NUMV=%u non trouvée ou inactive\n", numv);
+        code_reponse = 15;
+    } else {
+        Peer *sup = peerlist_find_by_id(peerlist, vente->id_superviseur);
+        if (!sup || !sup->actif || time(NULL) - sup->last_seen > 3) {
+            if (mode_verbeux)
+                verbose_printf("[ERREUR] Superviseur ID=%u est inactif ou a quitté\n", vente->id_superviseur);
+            vente->active = false;
+            code_reponse = 15;
+            send_code_16(vente->id_superviseur, vente->numero_vente);
+            nettoyer_ventes_inactives();
+
+            // Envoi immédiat réponse CODE 15
+            unsigned char rep[11];
+            rep[0] = code_reponse;
+            memcpy(rep + 1, msg + 1, 10);
+
+            struct sockaddr_in6 addr = {0};
+            addr.sin6_family = AF_INET6;
+            addr.sin6_port = htons(ENCHERES_PORT);
+            inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
+
+            int sock = socket(AF_INET6, SOCK_DGRAM, 0);
+            if (sock >= 0) {
+                int hop = 1;
+                setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
+                sendto(sock, rep, sizeof(rep), 0, (struct sockaddr *)&addr, sizeof(addr));
+                close(sock);
+            }
+
+            return;  // quitte maintenant
+        }
+
+        if (id_encherisseur == vente->id_superviseur) {
+            if (mode_verbeux)
+                verbose_printf("[ERREUR] Le superviseur ID=%u ne peut pas enchérir sur sa propre vente NUMV=%u\n", id_encherisseur, numv);
+            code_reponse = 15;
+        } else if (prix <= vente->prix_courant) {
+            code_reponse = 15;
         } else {
-            vente->prix_courant = prix;
-            vente->id_meilleur_encherisseur = id_encherisseur;
-            vente->derniere_activite = now;
-            last_bid_time = now;
-            last_bid_numv = numv;
-            code_reponse = 10; // Acceptée
+            static time_t last_bid_time = 0;
+            static uint32_t last_bid_numv = 0;
+            time_t now = time(NULL);
+
+            if (vente->prix_courant != vente->prix_initial &&
+                last_bid_numv == numv && (now - last_bid_time) < 1) {
+                code_reponse = 14;
+            } else {
+                vente->prix_courant = prix;
+                vente->id_meilleur_encherisseur = id_encherisseur;
+                vente->derniere_activite = now;
+                last_bid_time = now;
+                last_bid_numv = numv;
+                code_reponse = 10;
+            }
         }
     }
 
-    // Préparer réponse
+    // Envoi de la réponse
     unsigned char rep[11];
     rep[0] = code_reponse;
     memcpy(rep + 1, msg + 1, 10);
@@ -530,4 +671,55 @@ void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
         else if (code_reponse == 15) verbose_printf("[INFO] CODE15 envoyé (enchère invalide)\n");
     }
 }
+
+
+void send_code_16(uint16_t superviseur_id, uint32_t numv) {
+    unsigned char msg[7];
+    msg[0] = 16;
+    uint16_t id_net = htons(superviseur_id);
+    uint32_t numv_net = htonl(numv);
+    memcpy(msg + 1, &id_net, 2);
+    memcpy(msg + 3, &numv_net, 4);
+
+    struct sockaddr_in6 addr = {0};
+    addr.sin6_family = AF_INET6;
+    addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
+
+    int sock = socket(AF_INET6, SOCK_DGRAM, 0);
+    if (sock >= 0) {
+        int hop = 1;
+        setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
+        sendto(sock, msg, sizeof(msg), 0, (struct sockaddr*)&addr, sizeof(addr));
+        close(sock);
+    }
+
+    log_info("[CODE16] Annulation vente NUMV=%u du superviseur ID=%u\n", numv, superviseur_id);
+}
+
+
+void handle_code_16(const unsigned char *msg, size_t msg_len) {
+    if (msg_len < 7) return;
+
+    uint16_t superviseur_id;
+    uint32_t numv;
+    memcpy(&superviseur_id, msg + 1, 2);
+    memcpy(&numv, msg + 3, 4);
+    superviseur_id = ntohs(superviseur_id);
+    numv = ntohl(numv);
+
+    if (mode_verbeux)
+        verbose_printf("[PROTO] CODE 16 reçu : annulation vente NUMV=%u supervisée par ID=%u\n", numv, superviseur_id);
+
+    for (int i = 0; i < nb_ventes_actives; ++i) {
+        if (ventes_actives[i].numero_vente == numv && ventes_actives[i].id_superviseur == superviseur_id) {
+            ventes_actives[i].active = 0;
+            if (mode_verbeux)
+                verbose_printf("[INFO] Vente NUMV=%u désactivée localement suite à CODE 16\n", numv);
+        }
+    }
+
+    // 🔁 À implémenter ensuite : si je voulais moi-même être superviseur, mais un autre plus petit a envoyé CODE 16, je dois envoyer CODE 17
+}
+
 

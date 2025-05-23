@@ -17,6 +17,7 @@
 #include "retry.h"
 #include <stdarg.h>  // pour vfprintf
 #include "log.h"
+#include <ctype.h> // pour toupper
 
 
 int mode_verbeux = 0;
@@ -25,12 +26,20 @@ FILE *err_fp = NULL;
 
 #define MCAST_ADDR ENCHERES_IPV6
 #define MCAST_PORT ENCHERES_PORT
+#define TIMEOUT 30  // Augmenté de 10 à 30 secondes
+#define PING_INTERVAL 10  // Augmenté de 5 à 10 secondes
 
 uint32_t mon_id; // sera généré aléatoirement au démarrage
 int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 
 // Variable pour suivre si JOIN a été effectué
 bool join_effectue = false;
+
+// Déclaration anticipée de la fonction
+bool is_supervisor_active(uint16_t supervisor_id);
+
+PeerList peerlist;
+
 
 int main(int argc, char *argv[]) {
     printf("[DEBUG] Entrée dans main()\n");
@@ -106,12 +115,9 @@ mreq.ipv6mr_interface = iface;
 
     fd_set readfds;
     char cmd[128];
-    PeerList peerlist;
     peerlist_init(&peerlist);
     time_t last_ping = time(NULL);
     retry_init();
-    #define TIMEOUT 10
-    #define PING_INTERVAL 5
 
     // Création du serveur TLS au lieu de TCP
     SSL_CTX *server_ctx = NULL;
@@ -163,17 +169,109 @@ if (!log_fp || !err_fp) {
             last_ping = now;
         }
         for (int i = 0; i < peerlist.count; ++i) {
-            if (peerlist.peers[i].actif && (now - peerlist.peers[i].last_seen) > TIMEOUT) {
-                peer_mark_inactive(&peerlist.peers[i]);
-                uint8_t msg[1] = {18};
-                sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
-               verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+            if (peerlist.peers[i].actif && (now - peerlist.peers[i].last_seen) > 3) { // Réduit à 3 secondes au lieu de TIMEOUT
+                // Vérifier si ce pair est superviseur d'une vente active
+                if (pair_est_superviseur(peerlist.peers[i].id)) {
+                    if (mode_verbeux) {
+                        verbose_printf("[PEER] Pair %u est superviseur de ventes actives, maintenu actif\n", peerlist.peers[i].id);
+                    }
+                    // Déjà actif, on le maintient actif
+                    continue;     // on ne le marque pas inactif
+                }
+                
+                // Vérifier si ce pair a des ventes en cours ou est impliqué dans une vente active
+                bool a_des_ventes = false;
+                int ventes_count = 0;
+                
+                // Vérifier si ce pair est superviseur d'une vente active
+                bool est_superviseur = pair_est_superviseur(peerlist.peers[i].id);
+                
+                // Vérifier si ce pair est superviseur ou enchérisseur dans une vente active
+                for (int j = 0; j < nb_ventes_actives; j++) {
+                    if (ventes_actives[j].active) {
+                        ventes_count++;
+                        if (ventes_actives[j].id_superviseur == peerlist.peers[i].id ||
+                            ventes_actives[j].id_meilleur_encherisseur == peerlist.peers[i].id) {
+                            a_des_ventes = true;
+                            if (mode_verbeux) {
+                                verbose_printf("[PEER] Pair %u impliqué dans vente %u, maintenu actif\n", 
+                                              peerlist.peers[i].id, ventes_actives[j].numero_vente);
+                            }
+                            break;
+                        }
+                    }
+                }
+                
+                // Si aucune vente active n'est trouvée, vérifier si le pair était récemment actif
+                if (!a_des_ventes && ventes_count == 0 && (now - peerlist.peers[i].last_seen) < TIMEOUT * 2) {
+                    // Donner un délai de grâce après la fin de toutes les ventes
+                    a_des_ventes = true;
+                    verbose_printf("[PEER] Pair %u maintenu actif (délai de grâce après ventes)\n", 
+                                  peerlist.peers[i].id);
+                }
+                
+                if (!a_des_ventes) {
+                    // Marquer le pair comme inactif
+                    peer_mark_inactive(&peerlist.peers[i]);
+                    
+                    // Envoyer CODE 18 (notification d'inactivité)
+                    unsigned char msg[3];
+                    msg[0] = 18;
+                    uint16_t id_n = htons(peerlist.peers[i].id);
+                    memcpy(msg+1, &id_n, 2);
+                    sendto(udp_sock, msg, sizeof(msg), 0, 
+                          (struct sockaddr*)&peerlist.peers[i].addr, 
+                          sizeof(peerlist.peers[i].addr));
+                    verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", 
+                                  peerlist.peers[i].id);
+                    
+                    // Vérifier si ce pair était superviseur de ventes actives
+                    if (est_superviseur) {
+                        verbose_printf("[VENTE] Superviseur %u inactif, envoi de CODE 16 pour ses ventes\n", 
+                                      peerlist.peers[i].id);
+                                      
+                        // Parcourir les ventes dont ce pair est superviseur
+                        for (int j = 0; j < nb_ventes_actives; j++) {
+                            if (ventes_actives[j].active && ventes_actives[j].id_superviseur == peerlist.peers[i].id) {
+                                // Le superviseur est inactif, marquer la vente comme inactive
+                                verbose_printf("[VENTE] Clôture de la vente %u\n", ventes_actives[j].numero_vente);
+                                
+                                // Déterminer le gagnant (meilleur enchérisseur ou superviseur)
+                                uint16_t gagnant = ventes_actives[j].id_meilleur_encherisseur ? 
+                                                  ventes_actives[j].id_meilleur_encherisseur : ventes_actives[j].id_superviseur;
+                                uint32_t prix_final = ventes_actives[j].prix_courant ? 
+                                                    ventes_actives[j].prix_courant : ventes_actives[j].prix_initial;
+                                
+                                // Marquer la vente comme inactive
+                                ventes_actives[j].active = false;
+                                
+                                // Envoyer CODE 16 pour notifier les autres pairs
+                                send_code_16(peerlist.peers[i].id, ventes_actives[j].numero_vente);
+                                
+                                // Informer les autres pairs
+                                verbose_printf("[VENTE] Clôture forcée de la vente %u, gagnant=%u, prix=%u\n", 
+                                              ventes_actives[j].numero_vente, gagnant, prix_final);
+                            }
+                        }
+                    }
+                    // Nettoyer les ventes inactives après avoir marqué un superviseur comme inactif
+                    extern void nettoyer_ventes_inactives();
+                    nettoyer_ventes_inactives();
+                } else {
+                    verbose_printf("[PEER] Pair %u a des ventes en cours, maintenu actif\n", 
+                                  peerlist.peers[i].id);
+                    // Mise à jour forcée du last_seen pour éviter de futures vérifications
+                    peerlist.peers[i].last_seen = now;
+                }
             }
         }
         // Tick relance UDP CODE 4/7
         retry_tick(udp_sock);
-       // ✅ Tick pour vérifier les ventes à clôturer
+        // ✅ Tick pour vérifier les ventes à clôturer
         superviseur_check_fin_vente();
+        // Nettoyer périodiquement les ventes inactives
+        extern void nettoyer_ventes_inactives();
+        nettoyer_ventes_inactives();
 
         // Réception message réseau
         if (FD_ISSET(udp_sock, &readfds)) {
@@ -183,8 +281,27 @@ if (!log_fp || !err_fp) {
             ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
             if (n > 0) {
                 verbose_printf("[PROTO] handle_peer_protocol appelé\n");
+                
+                // Mise à jour automatique du last_seen pour tout pair qui communique
+                Peer *p = peerlist_find_by_addr(&peerlist, &src);
+                if (p) {
+                    p->last_seen = time(NULL);
+                    p->actif = 1; // Marquer comme actif tout pair qui communique
+                    verbose_printf("[PEER] Communication reçue de %u, marqué actif\n", p->id);
+                }
+                
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
+
+                if (buf[0] == 17) {
+                    Peer *p = peerlist_find_by_addr(&peerlist, &src);
+                    if (p) {
+                        p->last_seen = time(NULL);
+                        p->actif = 1;
+                        verbose_printf("[PROTO] ACK reçu, last_seen mis à jour pour ID=%u\n", p->id);
+                    }
+                }
+                
                 // --- Gestion consensus (messages signés)
                 if (buf[0] == 1) {
                     handle_code1(buf, n, &src, &peerlist);
@@ -251,13 +368,25 @@ if (!log_fp || !err_fp) {
                     }
                 }else if (buf[0] == 9 && n >= 11) {
                     // BID reçu : déléguer au module auction
-                    handle_incoming_bid(buf, n);
+                    handle_incoming_bid(buf, n, &peerlist);
                 } else if (buf[0] == 10 && n >= 11) {
                    log_info("[RECU] Enchère acceptée (CODE 10)\n");
+                } else if (buf[0] == 11 && n >= 11) {
+                    // CODE 11 reçu (début de clôture de vente)
+                    handle_code_11(buf, n);
+                    // Nettoyer les ventes inactives après avoir reçu un CODE11
+                    nettoyer_ventes_inactives();
+                } else if (buf[0] == 12 && n >= 11) {
+                    // CODE 12 reçu (fin de vente)
+                    handle_code_12(buf, n);
+                    // Nettoyer les ventes inactives après avoir reçu un CODE12
+                    nettoyer_ventes_inactives();
                 } else if (buf[0] == 14 && n >= 11) {
                     log_info("[RECU] Enchère concurrente (CODE 14)\n");
                 } else if (buf[0] == 15 && n >= 11) {
                     log_info("[RECU] Enchère invalide (CODE 15)\n");
+                } else if (buf[0] == 16 && n >= 7) {
+                    handle_code_16(buf, n);
                 } else if (buf[0] == 3 && n >= 7) { // Correction : 7 octets minimum pour Message
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
