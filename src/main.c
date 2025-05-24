@@ -145,6 +145,12 @@ if (!log_fp || !err_fp) {
 
 
 
+    // Variable pour contrôler l'affichage des messages de ping
+    time_t last_ping_message = 0;
+    int ping_message_interval = 30; // Afficher les messages de ping toutes les 30 secondes
+    // Pour le heartbeat superviseur
+    time_t last_heartbeat = time(NULL);
+    #define HEARTBEAT_INTERVAL 5
     while (1) {
         FD_ZERO(&readfds);
         FD_SET(udp_sock, &readfds);
@@ -174,7 +180,8 @@ if (!log_fp || !err_fp) {
             last_ping = now;
             
             // Afficher un message résumé des pings avec les IDs des pairs
-            if (active_peers_before > 0) {
+            // seulement toutes les ping_message_interval secondes
+            if (active_peers_before > 0 && (now - last_ping_message >= ping_message_interval)) {
                 printf("[PING] Envoi de pings à %d pairs actifs (", active_peers_before);
                 
                 // Ajouter les IDs des pairs actifs
@@ -189,6 +196,7 @@ if (!log_fp || !err_fp) {
                     }
                 }
                 printf(")\n");
+                last_ping_message = now;
             }
         }
         for (int i = 0; i < peerlist.count; ++i) {
@@ -220,8 +228,11 @@ if (!log_fp || !err_fp) {
         }
         // Tick relance UDP CODE 4/7
         retry_tick(udp_sock);
-       // ✅ Tick pour vérifier les ventes à clôturer
+        // ✅ Tick pour vérifier les ventes à clôturer
         superviseur_check_fin_vente();
+        
+        // Vérifier si des superviseurs sont devenus inactifs
+        check_supervisors(udp_sock, &peerlist);
 
         // Réception message réseau
         if (FD_ISSET(udp_sock, &readfds)) {
@@ -243,7 +254,9 @@ if (!log_fp || !err_fp) {
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 // --- Gestion consensus (messages signés)
-                if (buf[0] == 1) {
+                if (buf[0] == MSGCODE_HEARTBEAT) {
+                    handle_code32_heartbeat(buf, n, &peerlist);
+                } else if (buf[0] == 1) {
                     handle_code1(buf, n, &src, &peerlist);
                 } else if (buf[0] == 2) {
                     handle_code2(buf, n, &src, &peerlist);
@@ -290,6 +303,7 @@ if (!log_fp || !err_fp) {
                         vente.duree_expiration = 30;
                         vente.code11_envoye = false;
                         vente.code12_envoye = false;
+                        vente.dernier_heartbeat_superviseur = time(NULL);
                         // Utiliser le nom du produit reçu ou générer un nom par défaut si vide
                         if (nom_produit[0] != '\0') {
                             strncpy(vente.nom_produit, nom_produit, sizeof(vente.nom_produit) - 1);
@@ -387,6 +401,12 @@ if (!log_fp || !err_fp) {
                             break;
                         }
                     }
+                } else if (buf[0] == 30 && n >= sizeof(MsgCode30)) {
+                    // CODE 30 reçu : annulation de transaction (superviseur disparu)
+                    handle_code30(buf, n, &src, &peerlist);
+                } else if (buf[0] == 31 && n >= sizeof(MsgCode31)) {
+                    // CODE 31 reçu : annulation de demande de validation
+                    handle_code31(buf, n, &src, &peerlist);
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }

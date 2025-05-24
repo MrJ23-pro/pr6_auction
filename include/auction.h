@@ -18,10 +18,11 @@ typedef struct {
     uint16_t id_meilleur_encherisseur; // ID du meilleur enchérisseur actuel
     bool active;                     // État de la vente (en cours/terminée)
     time_t derniere_activite;        // Timestamp de la dernière activité
-    int duree_expiration;  
-    bool code11_envoye;          // Durée maximale sans nouvelle enchère (secondes)
+    int duree_expiration;            // Durée maximale sans nouvelle enchère (secondes)
+    bool code11_envoye;
     bool code12_envoye;
-    char nom_produit[64];           // Nom du produit mis en vente
+    char nom_produit[64];            // Nom du produit mis en vente
+    time_t dernier_heartbeat_superviseur; // Timestamp du dernier heartbeat reçu du superviseur
 } Auction;
 
 // Prototypes des fonctions de gestion d'une vente aux enchères

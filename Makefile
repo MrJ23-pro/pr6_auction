@@ -6,7 +6,7 @@ LDFLAGS = -lssl -lcrypto
 # Sources principales
 SRC = src/peer.c src/message.c src/auction.c src/network.c \
       src/retry.c src/protocol.c src/crypto.c src/integrity.c \
-      src/log.c
+      src/log.c src/message_supervisor.c
 MAIN_SRC = src/main.c
 TARGET = auctionp2p
 
