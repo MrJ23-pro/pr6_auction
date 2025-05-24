@@ -487,6 +487,16 @@ if (!log_fp || !err_fp) {
                 } else if (buf[0] == 18 && n >= 3) {
                     // CODE 18 reçu : notification de la disparition d'un pair non superviseur
                     handle_code18(buf, n, &src, &peerlist);
+                } else if (buf[0] == 3 && n >= 1) {
+                    // CODE 3 reçu : demande de découverte de pairs
+                    // Envoyer un CODE 4 en réponse (notre ID et port TCP)
+                    Message msg = {0};
+                    msg.code = 4;
+                    msg.id = htonl(mon_id);
+                    msg.port = htons(mon_tcp_port);
+                    
+                    sendto(udp_sock, &msg, sizeof(msg), 0, (struct sockaddr*)&src, sizeof(src));
+                    verbose_printf("[DEBUG] Réponse CODE 4 envoyée avec ID=%u, PORT=%d\n", mon_id, mon_tcp_port);
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
