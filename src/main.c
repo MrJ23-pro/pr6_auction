@@ -385,6 +385,10 @@ if (!log_fp || !err_fp) {
         // Afficher le message uniquement si l'utilisateur a fait JOIN
         if (join_effectue) {
             printf("[INFO] Pair ID=%u a rejoint le système\n", id);
+            
+            // Envoyer un CODE 4 en réponse pour assurer une découverte bidirectionnelle
+            handle_code4_response(udp_sock, &src, mon_id, mon_tcp_port);
+            verbose_printf("[INFO] Envoi d'un CODE 4 de confirmation au pair ID=%u\n", id);
         }
     } else {
         log_error("[PEER] Erreur : liste de pairs pleine\n");
