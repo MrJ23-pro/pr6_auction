@@ -1,6 +1,7 @@
 #include "../include/message.h"
 #include "../include/peer.h"
 #include "../include/integrity.h"
+#include "../include/auction.h"
 
 #include <string.h>
 #include <arpa/inet.h>
@@ -516,9 +517,25 @@ void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     verbose_printf("[RECU] Annulation de transaction NUMV=%u suite à la disparition du superviseur ID=%u\n", 
                  numv, id_disparu);
     
-    // Vérifier si nous avons cette vente active
-    // Note: La fonction pour annuler la vente devrait être appelée ici
-    // auction_cancel(numv);
+    // Marquer le pair comme inactif s'il est dans notre liste
+    Peer *p = peerlist_find_by_id(peerlist, id_disparu);
+    if (p != NULL && p->actif) {
+        p->actif = 0;
+        verbose_printf("[INFO] Superviseur ID=%u marqué comme inactif suite à CODE 16\n", id_disparu);
+    }
+    
+    // Annuler la vente dans notre liste locale
+    extern int nb_ventes_actives;
+    extern Auction ventes_actives[];
+    
+    for (int i = 0; i < nb_ventes_actives; ++i) {
+        if (ventes_actives[i].numero_vente == numv) {
+            ventes_actives[i].active = 0; // 0 pour inactif
+            printf("[INFO] Vente NUMV=%u annulée suite à la disparition du superviseur ID=%u\n", 
+                   numv, id_disparu);
+            break;
+        }
+    }
     
     // Vérifier si nous avons ce pair dans notre liste
     for (int i = 0; i < peerlist->count; ++i) {
