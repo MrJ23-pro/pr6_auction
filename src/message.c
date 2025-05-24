@@ -293,7 +293,7 @@ void handle_code2(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
     if (mode_verbeux) verbose_printf("[RECU CODE2] ID=%u, NB=%u\n", msg.id, msg.nb);
     // Vérification des signatures des pairs
     for (int i = 0; i < msg.nb && i < MAX_SIGNATURES; ++i) {
-        Peer *p = peerlist_find_by_id(NULL, msg.signatures[i].id); // TODO: PeerList
+        Peer *p = peerlist_find_by_id(peerlist, msg.signatures[i].id);// TODO: PeerList
         if (!p) { log_error("[CODE2] Pair inconnu ID=%u\n", msg.signatures[i].id); continue; }
         if (!verify_message(msg.mess, msg.lmess, msg.signatures[i].sig, msg.signatures[i].lsig, p->pubkey, PUBKEY_SIZE)) {
             log_error("[CODE2] Signature pair ID=%u invalide\n", msg.signatures[i].id);
@@ -356,6 +356,7 @@ void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
         if (peerlist->peers[i].id == id) {
             printf("[INFO] Pair ID=%u a quitté volontairement le système\n", id);
             peer_mark_inactive(&peerlist->peers[i]);
+            verbose_printf("[PROTO] Pair ID=%u marqué comme inactif suite à CODE 13\n", id);
             break;
         }
     }
@@ -418,7 +419,7 @@ void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     if (mode_verbeux) verbose_printf("[RECU CODE20] ID=%u, NB=%u\n", msg.id, msg.nb);
     // Vérification des signatures des pairs
     for (int i = 0; i < msg.nb && i < MAX_SIGNATURES; ++i) {
-        Peer *p = peerlist_find_by_id(NULL, msg.signatures[i].id); // TODO: PeerList
+        Peer *p = peerlist_find_by_id(peerlist, msg.signatures[i].id); // TODO: PeerList
         if (!p) { log_error("[CODE20] Pair inconnu ID=%u\n", msg.signatures[i].id); continue; }
         // Ici, le message à vérifier doit être connu (ex: stocké localement)
         // if (!verify_message(...)) ...

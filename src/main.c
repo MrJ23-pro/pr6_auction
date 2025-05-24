@@ -147,6 +147,8 @@ mreq.ipv6mr_interface = iface;
     PeerList peerlist;
     peerlist_init(&peerlist);
     time_t last_ping = time(NULL);
+    time_t last_ping_message = time(NULL);
+    const int ping_message_interval = 30;  // en secondes
     retry_init();
     // Utiliser la constante TIMEOUT définie dans peer.h (10 secondes)
     #define PING_INTERVAL 10   // Fréquence des pings (toutes les 10 secondes)
@@ -213,9 +215,11 @@ if (!log_fp || !err_fp) {
             
             
             // Afficher un message résumé des pings
-            if (active_peers_before > 0) {
-                verbose_printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
-            }
+           if (active_peers_before > 0 && now - last_ping_message >= ping_message_interval) {
+    verbose_printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
+    last_ping_message = now;
+}
+
             //  for (int i = 0; i < peerlist.count; i++) {
             //      if (peerlist.peers[i].actif/* && !peer_is_active(&peerlist.peers[i])*/) {
             //         peerlist.peers[i].actif = 0; // Marquer le pair comme inactif
@@ -278,10 +282,13 @@ if (!log_fp || !err_fp) {
             
             // Si l'utilisateur n'a pas fait JOIN, ignorer tous les messages sauf la commande utilisateur
             if (!join_effectue) {
-                // Ne rien faire avec les messages réseau tant que JOIN n'est pas effectué
-                // Cela empêche complètement le traitement des messages réseau
-                continue;
-            }
+    // MAIS on veut tout de même traiter CODE 13 même si on n'a pas encore fait JOIN
+    if (buf[0] == 13 && n >= 3) {
+        handle_code13(buf, n, &src, &peerlist);
+    }
+    continue;
+}
+
             
             if (n > 0) {
                 verbose_printf("[PROTO] handle_peer_protocol appelé\n");

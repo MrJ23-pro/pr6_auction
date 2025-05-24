@@ -390,3 +390,135 @@ Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
 [RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
 [PEER] Pair ID=27227 ajouté à la liste (port=41101)
 [ENVOYE] START envoyé pour 'maac' au prix initial de 100
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=33041 ajouté à la liste (port=44145)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=26745 ajouté à la liste (port=39525)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=36415 ajouté à la liste (port=43627)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=24612 ajouté à la liste (port=39141)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=62249 ajouté à la liste (port=44981)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=58632 ajouté à la liste (port=36785)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=35095 ajouté à la liste (port=32829)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=15111 ajouté à la liste (port=43339)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=28164 ajouté à la liste (port=41837)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=51172 ajouté à la liste (port=43147)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=2810 ajouté à la liste (port=44961)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=46072 ajouté à la liste (port=34819)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=63815 ajouté à la liste (port=45591)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=64984 ajouté à la liste (port=38343)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[ENVOYE] START envoyé pour 'cas' au prix initial de 100

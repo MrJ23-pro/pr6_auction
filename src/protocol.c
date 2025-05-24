@@ -27,5 +27,7 @@ void handle_peer_protocol(int udp_sock, PeerList *peerlist, unsigned char *buf, 
             p->actif = 0;
             verbose_printf("[PROTO] Notification d'inactivité reçue pour pair %u\n", p->id);
         }
+    } else if (buf[0] == 13) { // QUIT reçu
+        handle_code13(buf, n, src, peerlist);
     }
 }
