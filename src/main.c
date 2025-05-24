@@ -18,6 +18,7 @@
 #include <stdarg.h>  // pour vfprintf
 #include "log.h"
 #include <signal.h>
+#include <ctype.h>  // Pour toupper()
 
 // Variables globales pour le gestionnaire de signal
 static int udp_socket_global = -1;
@@ -32,8 +33,8 @@ void handle_sigint(int sig) {
         // Préparer l'adresse multicast
         struct sockaddr_in6 mcast_addr = {0};
         mcast_addr.sin6_family = AF_INET6;
-        mcast_addr.sin6_port = htons(MCAST_PORT);
-        inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+        mcast_addr.sin6_port = htons(MULTICAST_PORT);
+        inet_pton(AF_INET6, MULTICAST_ADDR, &mcast_addr.sin6_addr);
         
         // Utiliser la fonction dédiée pour envoyer le message de départ
         send_code13_quit(udp_socket_global, &mcast_addr);
@@ -145,7 +146,7 @@ mreq.ipv6mr_interface = iface;
     peerlist_init(&peerlist);
     time_t last_ping = time(NULL);
     retry_init();
-    #define TIMEOUT 15     // Délai avant de marquer un pair comme inactif (réduit à 15 secondes)
+    // Utiliser la constante TIMEOUT définie dans peer.h (10 secondes)
     #define PING_INTERVAL 10   // Fréquence des pings (toutes les 10 secondes)
 
     // Création du serveur TLS au lieu de TCP
@@ -614,8 +615,8 @@ if (FD_ISSET(0, &readfds)) {
             // Préparer l'adresse multicast
             struct sockaddr_in6 mcast_addr = {0};
             mcast_addr.sin6_family = AF_INET6;
-            mcast_addr.sin6_port = htons(MCAST_PORT);
-            inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+            mcast_addr.sin6_port = htons(MULTICAST_PORT);
+            inet_pton(AF_INET6, MULTICAST_ADDR, &mcast_addr.sin6_addr);
             
             // Utiliser la fonction dédiée pour envoyer le message de départ
             send_code13_quit(udp_sock, &mcast_addr);

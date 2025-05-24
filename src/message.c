@@ -340,6 +340,7 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
 
 // CODE 13 : Traitement d'un message de départ volontaire
 void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
+    (void)src; // Ignorer le paramètre non utilisé
     if (len < 3) {
         verbose_printf("[ERREUR] Message CODE 13 trop court\n");
         return;
