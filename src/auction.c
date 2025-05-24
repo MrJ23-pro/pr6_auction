@@ -156,8 +156,7 @@ void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix) {
     sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
     
     // Ajouter au mécanisme de relance (mais sera traité spécialement)
-    int ret = retry_add(REQ_CODE11, &addr, id_superviseur, ENCHERES_PORT);
-    if (mode_verbeux) verbose_printf("[DEBUG] Ajout CODE 11 au mécanisme de relance: %s\n", ret == 0 ? "OK" : "ERREUR");
+    retry_add(REQ_CODE11, &addr, id_superviseur, ENCHERES_PORT);
     
     close(sock);
     
@@ -193,8 +192,7 @@ void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix) {
     sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
     
     // Ajouter au mécanisme de relance (mais sera traité spécialement)
-    int ret = retry_add(REQ_CODE12, &addr, id_gagnant, ENCHERES_PORT);
-    if (mode_verbeux) verbose_printf("[DEBUG] Ajout CODE 12 au mécanisme de relance: %s\n", ret == 0 ? "OK" : "ERREUR");
+    retry_add(REQ_CODE12, &addr, id_gagnant, ENCHERES_PORT);
     
     close(sock);
     
