@@ -458,6 +458,14 @@ if (!log_fp || !err_fp) {
                             break;
                         }
                     }
+                } else if (buf[0] == 5 && n >= 1) {
+                    // CODE 5 reçu : ping d'un pair
+                    // Mettre à jour le last_seen du pair qui nous a pingé
+                    Peer *p = peerlist_find_by_addr(&peerlist, &src);
+                    if (p != NULL) {
+                        p->last_seen = time(NULL);
+                        verbose_printf("[PING] Reçu de pair ID=%u\n", p->id);
+                    }
                 } else if (buf[0] == 13 && n >= 3) {
                     // CODE 13 reçu : départ volontaire d'un pair
                     handle_code13(buf, n, &src, &peerlist);

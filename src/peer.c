@@ -11,9 +11,9 @@
 extern uint32_t mon_id;
 extern int mode_verbeux;
 
-// Envoie un PING (CODE 16) à un pair
+// Envoie un PING (CODE 5) à un pair
 void peer_send_ping(int udp_sock, Peer *p) {
-    uint8_t msg[1] = {16};
+    uint8_t msg[1] = {5}; // Utiliser CODE 5 pour les pings
     sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
     p->last_ping = time(NULL);
     // verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
