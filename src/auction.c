@@ -9,6 +9,7 @@ void liberer_superviseur(uint16_t id);
 #include <stdbool.h>
 #include "network.h"
 #include "log.h"
+#include "../include/retry.h"
 
 /**
  * Définition des constantes pour le nombre maximum de ventes et l'adresse de multidiffusion.
@@ -133,7 +134,32 @@ void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix) {
     write_uint16_be(id_superviseur, msg+1);
     write_uint32_be(numv, msg+3);
     write_uint32_be(prix, msg+7);
-    send_multicast(-1, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    
+    // Créer un socket UDP pour l'envoi
+    int sock = socket(AF_INET6, SOCK_DGRAM, 0);
+    if (sock < 0) {
+        if (mode_verbeux) verbose_printf("[ERREUR] Impossible de créer socket pour CODE 11\n");
+        return;
+    }
+    
+    // Préparer l'adresse multicast
+    struct sockaddr_in6 addr = {0};
+    addr.sin6_family = AF_INET6;
+    addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
+    
+    // Configurer le TTL multicast
+    int hop = 1;
+    setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
+    
+    // Envoyer le message
+    sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
+    
+    // Ajouter au mécanisme de relance (mais sera traité spécialement)
+    retry_add(REQ_CODE11, &addr, id_superviseur, ENCHERES_PORT);
+    
+    close(sock);
+    
     if (mode_verbeux) verbose_printf("[CODE11] Annonce fin vente NUMV=%u, PRIX=%u, SUP=%u\n", numv, prix, id_superviseur);
 }
 
@@ -144,7 +170,32 @@ void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix) {
     write_uint16_be(id_gagnant, msg+1);
     write_uint32_be(numv, msg+3);
     write_uint32_be(prix, msg+7);
-    send_multicast(-1, msg, sizeof(msg), ENCHERES_IPV6, ENCHERES_PORT);
+    
+    // Créer un socket UDP pour l'envoi
+    int sock = socket(AF_INET6, SOCK_DGRAM, 0);
+    if (sock < 0) {
+        if (mode_verbeux) verbose_printf("[ERREUR] Impossible de créer socket pour CODE 12\n");
+        return;
+    }
+    
+    // Préparer l'adresse multicast
+    struct sockaddr_in6 addr = {0};
+    addr.sin6_family = AF_INET6;
+    addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &addr.sin6_addr);
+    
+    // Configurer le TTL multicast
+    int hop = 1;
+    setsockopt(sock, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &hop, sizeof(hop));
+    
+    // Envoyer le message
+    sendto(sock, msg, sizeof(msg), 0, (struct sockaddr *)&addr, sizeof(addr));
+    
+    // Ajouter au mécanisme de relance (mais sera traité spécialement)
+    retry_add(REQ_CODE12, &addr, id_gagnant, ENCHERES_PORT);
+    
+    close(sock);
+    
     if (mode_verbeux) verbose_printf("[CODE12] Vente terminée NUMV=%u, PRIX=%u, GAGNANT=%u\n", numv, prix, id_gagnant);
 }
 

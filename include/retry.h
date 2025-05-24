@@ -11,6 +11,8 @@
 // Type de requête à relancer
 #define REQ_CODE4 4
 #define REQ_CODE7 7
+#define REQ_CODE11 11  // Annonce de fin de vente
+#define REQ_CODE12 12  // Confirmation de fin de vente
 
 typedef struct {
     int active;

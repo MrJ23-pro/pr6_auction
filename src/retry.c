@@ -50,6 +50,12 @@ void retry_tick(int udp_sock) {
             } else if (pending[i].code == REQ_CODE7) {
                 // Relance CODE 7 via UDP (à implémenter si besoin)
                 verbose_printf("[RETRY] Relance CODE 7 UDP non implémentée\n");
+            } else if (pending[i].code == REQ_CODE11 || pending[i].code == REQ_CODE12) {
+                // Pour CODE 11 et CODE 12, on ne relance pas (cas particulier)
+                // On marque simplement comme traité après le délai
+                verbose_printf("[INFO] Pas de relance pour CODE %d (attente enchère)\n", pending[i].code);
+                pending[i].active = 0;
+                continue;
             }
             pending[i].last_sent = now;
             pending[i].retry_count++;

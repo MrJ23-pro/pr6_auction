@@ -24,6 +24,7 @@
 static int udp_socket_global = -1;
 static uint32_t mon_id_global = 0;
 static bool join_effectue_global = false;
+static PeerList *peerlist_global = NULL; // Pointeur vers la liste des pairs
 
 // Gestionnaire de signal pour Ctrl+C
 void handle_sigint(int sig) {
@@ -37,9 +38,8 @@ void handle_sigint(int sig) {
         inet_pton(AF_INET6, MULTICAST_GROUP, &mcast_addr.sin6_addr);
         
         // Utiliser la fonction dédiée pour envoyer le message de départ
-        // Note: Nous n'avons pas accès à peerlist ici, donc nous passons NULL
-        // La fonction send_code13_quit vérifiera si peerlist est NULL et n'enverra que le multicast dans ce cas
-        send_code13_quit(udp_socket_global, &mcast_addr, NULL);
+        // Maintenant nous avons accès à la liste des pairs globale
+        send_code13_quit(udp_socket_global, &mcast_addr, peerlist_global);
     }
     
     // Terminer le programme
@@ -146,6 +146,8 @@ mreq.ipv6mr_interface = iface;
     char cmd[128];
     PeerList peerlist;
     peerlist_init(&peerlist);
+    // Initialiser la variable globale pour le gestionnaire de signal
+    peerlist_global = &peerlist;
     time_t last_ping = time(NULL);
     retry_init();
     // Utiliser la constante TIMEOUT définie dans peer.h (10 secondes)
