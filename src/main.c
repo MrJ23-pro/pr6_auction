@@ -17,6 +17,8 @@
 #include "retry.h"
 #include <stdarg.h>  // pour vfprintf
 #include "log.h"
+#include <ctype.h>
+
 
 
 int mode_verbeux = 0;
@@ -145,6 +147,12 @@ if (!log_fp || !err_fp) {
 
 
 
+    // Variable pour contrôler l'affichage des messages de ping
+    time_t last_ping_message = 0;
+    int ping_message_interval = 30; // Afficher les messages de ping toutes les 30 secondes
+    // Pour le heartbeat superviseur
+    time_t last_heartbeat = time(NULL);
+    #define HEARTBEAT_INTERVAL 5
     while (1) {
         FD_ZERO(&readfds);
         FD_SET(udp_sock, &readfds);
@@ -174,7 +182,8 @@ if (!log_fp || !err_fp) {
             last_ping = now;
             
             // Afficher un message résumé des pings avec les IDs des pairs
-            if (active_peers_before > 0) {
+            // seulement toutes les ping_message_interval secondes
+            if (active_peers_before > 0 && (now - last_ping_message >= ping_message_interval)) {
                 printf("[PING] Envoi de pings à %d pairs actifs (", active_peers_before);
                 
                 // Ajouter les IDs des pairs actifs
@@ -189,7 +198,12 @@ if (!log_fp || !err_fp) {
                     }
                 }
                 printf(")\n");
+                last_ping_message = now;
             }
+        }
+        if (now - last_heartbeat >= HEARTBEAT_INTERVAL) {
+            send_code32_heartbeat(udp_sock, ventes_actives, nb_ventes_actives, &peerlist);
+            last_heartbeat = now;
         }
         for (int i = 0; i < peerlist.count; ++i) {
             // Ne pas vérifier l'inactivité pour soi-même
@@ -220,178 +234,131 @@ if (!log_fp || !err_fp) {
         }
         // Tick relance UDP CODE 4/7
         retry_tick(udp_sock);
-       // ✅ Tick pour vérifier les ventes à clôturer
+        // ✅ Tick pour vérifier les ventes à clôturer
         superviseur_check_fin_vente();
+        
+        // Vérifier si des superviseurs sont devenus inactifs
+        check_supervisors(udp_sock, &peerlist);
 
         // Réception message réseau
-        if (FD_ISSET(udp_sock, &readfds)) {
-            // Réception d'un message UDP
-            struct sockaddr_in6 src;
-            socklen_t slen = sizeof(src);
-            unsigned char buf[1024];
-            ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
-            
-            // Si l'utilisateur n'a pas fait JOIN, ignorer tous les messages sauf la commande utilisateur
-            if (!join_effectue) {
-                // Ne rien faire avec les messages réseau tant que JOIN n'est pas effectué
-                // Cela empêche complètement le traitement des messages réseau
-                continue;
-            }
-            
-            if (n > 0) {
-                verbose_printf("[PROTO] handle_peer_protocol appelé\n");
-                // Gestion protocoles pairs (PING/ACK/INACTIF)
-                handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
-                // --- Gestion consensus (messages signés)
-                if (buf[0] == 1) {
-                    handle_code1(buf, n, &src, &peerlist);
-                } else if (buf[0] == 2) {
-                    handle_code2(buf, n, &src, &peerlist);
-                } else if (buf[0] == 20) {
-                    handle_code20(buf, n, &src, &peerlist);
-                } else if (buf[0] == 8 && n >= 12) { // Au moins 12 octets (11 + 1 caractère pour le nom)
-                    uint16_t id; uint32_t numv, prix;
-                    memcpy(&id, buf+1, 2); id = ntohs(id);
-                    memcpy(&numv, buf+3, 4); numv = ntohl(numv);
-                    memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    
-                    // Récupérer le nom du produit (après les 11 premiers octets)
-                    char nom_produit[64] = "";
-                    if (n > 11) {
-                        strncpy(nom_produit, (char*)(buf + 11), sizeof(nom_produit) - 1);
-                        nom_produit[sizeof(nom_produit) - 1] = '\0'; // S'assurer que la chaîne est terminée
-                    }
-                    
-                    // Vérifier si cette enchère existe déjà dans notre liste
-                    bool enchereExisteDeja = false;
-                    for (int i = 0; i < nb_ventes_actives; ++i) {
-                        if (ventes_actives[i].numero_vente == numv || 
-                            (ventes_actives[i].id_superviseur == id && 
-                             ventes_actives[i].prix_initial == prix && 
-                             time(NULL) - ventes_actives[i].derniere_activite < 5)) {
-                            // C'est probablement notre propre enchère qui revient
-                            enchereExisteDeja = true;
-                            if (mode_verbeux)
-                                verbose_printf("[INFO] Ignoré enchère déjà existante NUMV=%u\n", numv);
-                            break;
-                        }
-                    }
-                    
-                    // Si c'est une nouvelle enchère, l'ajouter
-                    if (!enchereExisteDeja) {
-                        Auction vente;
-                        vente.numero_vente = numv;
-                        vente.id_superviseur = id;
-                        vente.prix_initial = prix;
-                        vente.prix_courant = prix;
-                        vente.id_meilleur_encherisseur = 0;
-                        vente.active = 1;
-                        vente.derniere_activite = time(NULL);
-                        vente.duree_expiration = 30;
-                        vente.code11_envoye = false;
-                        vente.code12_envoye = false;
-                        // Utiliser le nom du produit reçu ou générer un nom par défaut si vide
-                        if (nom_produit[0] != '\0') {
-                            strncpy(vente.nom_produit, nom_produit, sizeof(vente.nom_produit) - 1);
-                            vente.nom_produit[sizeof(vente.nom_produit) - 1] = '\0';
-                        } else {
-                            snprintf(vente.nom_produit, sizeof(vente.nom_produit), "Produit #%u", numv);
-                        }
-                        ajouter_vente(&vente);
-                        
-                        // Afficher un message informatif sur la vente reçue
-                        printf("[SALE] Nouvelle vente NUMV=%u à %d€ de Pair ID=%u pour '%s'\n", numv, prix, id, vente.nom_produit);
-                        
-                        if (mode_verbeux)
-                            verbose_printf("[RECU] START: NUMV=%u ID=%u PRIX=%u PRODUIT='%s' (ajouté à ventes_actives)\n", 
-                                         numv, id, prix, vente.nom_produit);
-                    }
-                }else if (buf[0] == 9 && n >= 11) {
-                    // BID reçu : déléguer au module auction
-                    handle_incoming_bid(buf, n);
-                } else if (buf[0] == 10 && n >= 11) {
-                   log_info("[RECU] Enchère acceptée (CODE 10)\n");
-                } else if (buf[0] == 14 && n >= 11) {
-                    log_info("[RECU] Enchère concurrente (CODE 14)\n");
-                } else if (buf[0] == 15 && n >= 11) {
-                    log_info("[RECU] Enchère invalide (CODE 15)\n");
-                } else if (buf[0] == 3 && n >= 7) { // Correction : 7 octets minimum pour Message
-                    char addr_str[INET6_ADDRSTRLEN];
-                    inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
-                    log_info("[RECU] Découverte reçue (JOIN, CODE 3) depuis %s\n", addr_str);
-                } else if (buf[0] == 4 && n >= 7) { // Correction : 7 octets minimum pour Message
-                    // CODE 4 reçu : acquitte toute relance CODE 4 en attente de ce pair
-                    retry_ack(4, &src);
-                    char addr_str[INET6_ADDRSTRLEN];
-                    inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
-                    log_info("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
-                    // 🔽 Nouveau : ajoute le pair à la liste
-    uint32_t id;
-    uint16_t port;
-    memcpy(&id, buf + 1, 4); id = ntohl(id);
-    memcpy(&port, buf + 5, 2); port = ntohs(port);
+       if (FD_ISSET(udp_sock, &readfds)) {
+    // Réception d'un message UDP
+    struct sockaddr_in6 src;
+    socklen_t slen = sizeof(src);
+    unsigned char buf[1024];
+    ssize_t n = recvfrom(udp_sock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &slen);
     
-    Peer new_peer;
-    peer_init(&new_peer, id, src.sin6_addr, port, NULL);
-    if (id == mon_id) {
-        verbose_printf("[INFO] Ignoré notre propre ID dans CODE 4\n");
-    } else if (peerlist_add(&peerlist, &new_peer) == 0) {
-        log_info("[PEER] Pair ID=%u ajouté à la liste (port=%u)\n", id, port);
-        // Afficher le message uniquement si l'utilisateur a fait JOIN
-        if (join_effectue) {
-            printf("[INFO] Pair ID=%u a rejoint le système\n", id);
-        }
-    } else {
-        log_error("[PEER] Erreur : liste de pairs pleine\n");
+    // Si l'utilisateur n'a pas fait JOIN, ignorer tous les messages sauf la commande utilisateur
+    if (!join_effectue) {
+        continue;
     }
-                } else if (buf[0] == 7 && n >= 12) {
-                    // CODE 7 reçu : acquitte toute relance CODE 7 en attente de ce pair
-                    retry_ack(7, &src);
-                    log_info("[RECU] Confirmation TCP reçue (CODE 7)\n");
-                } else if (buf[0] == 11 && n >= 11) {
-                    // CODE 11 reçu : annonce de fin de vente
-                    uint32_t numv;
-                    uint16_t id;
-                    uint32_t prix;
-                    memcpy(&id, buf+1, 2); id = ntohs(id);
-                    memcpy(&numv, buf+3, 4); numv = ntohl(numv);
-                    memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    
-                    // Marquer la vente comme inactive dans notre liste locale
-                    for (int i = 0; i < nb_ventes_actives; ++i) {
-                        if (ventes_actives[i].numero_vente == numv) {
-                            ventes_actives[i].code11_envoye = true;
-                            ventes_actives[i].derniere_activite = time(NULL);
-                            printf("[INFO] Annonce de fin de vente reçue pour NUMV=%u\n", numv);
-                            break;
-                        }
-                    }
-                } else if (buf[0] == 12 && n >= 11) {
-                    // CODE 12 reçu : vente terminée
-                    uint32_t numv;
-                    uint16_t id, gagnant;
-                    uint32_t prix;
-                    memcpy(&id, buf+1, 2); id = ntohs(id);
-                    memcpy(&numv, buf+3, 4); numv = ntohl(numv);
-                    memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    memcpy(&gagnant, buf+11, 2); gagnant = ntohs(gagnant);
-                    
-                    // Marquer la vente comme inactive dans notre liste locale
-                    for (int i = 0; i < nb_ventes_actives; ++i) {
-                        if (ventes_actives[i].numero_vente == numv) {
-                            ventes_actives[i].code12_envoye = true;
-                            ventes_actives[i].active = false; // Marquer comme inactive
-                            ventes_actives[i].derniere_activite = time(NULL);
-                            printf("[INFO] Vente NUMV=%u terminée, prix final=%u, gagnant=%u\n", 
-                                   numv, prix, gagnant);
-                            break;
-                        }
-                    }
-                } else {
-                    verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
+
+    if (n > 0) {
+        verbose_printf("[PROTO] handle_peer_protocol appelé\n");
+        handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
+
+        // Gestion consensus (messages signés)
+        if (buf[0] == MSGCODE_HEARTBEAT) {
+            handle_code32_heartbeat(buf, n, &peerlist);
+
+        } else if (buf[0] == 1) {
+            handle_code1(buf, n, &src, &peerlist);
+
+        } else if (buf[0] == 2) {
+            handle_code2(buf, n, &src, &peerlist);
+
+        } else if (buf[0] == 20) {
+            handle_code20(buf, n, &src, &peerlist);
+
+        } else if (buf[0] == 8 && n >= 12) {
+            // Nouvelle enchère
+            uint16_t id;
+            uint32_t numv, prix;
+            memcpy(&id, buf + 1, 2); id = ntohs(id);
+            memcpy(&numv, buf + 3, 4); numv = ntohl(numv);
+            memcpy(&prix, buf + 7, 4); prix = ntohl(prix);
+
+            char nom_produit[64] = "";
+            if (n > 11) {
+                strncpy(nom_produit, (char*)(buf + 11), sizeof(nom_produit) - 1);
+                nom_produit[sizeof(nom_produit) - 1] = '\0';
+            }
+
+            bool enchereExisteDeja = false;
+            for (int i = 0; i < nb_ventes_actives; ++i) {
+                if (ventes_actives[i].numero_vente == numv || 
+                    (ventes_actives[i].id_superviseur == id &&
+                     ventes_actives[i].prix_initial == prix &&
+                     time(NULL) - ventes_actives[i].derniere_activite < 5)) {
+                    enchereExisteDeja = true;
+                    if (mode_verbeux)
+                        verbose_printf("[INFO] Ignoré enchère déjà existante NUMV=%u\n", numv);
+                    break;
                 }
             }
+
+            if (!enchereExisteDeja) {
+                Auction vente;
+                vente.numero_vente = numv;
+                vente.id_superviseur = id;
+                vente.prix_initial = prix;
+                vente.prix_courant = prix;
+                vente.id_meilleur_encherisseur = 0;
+                vente.active = 1;
+                vente.derniere_activite = time(NULL);
+                vente.duree_expiration = 30;
+                vente.code11_envoye = false;
+                vente.code12_envoye = false;
+                vente.dernier_heartbeat_superviseur = time(NULL);
+
+                if (nom_produit[0] != '\0') {
+                    strncpy(vente.nom_produit, nom_produit, sizeof(vente.nom_produit) - 1);
+                    vente.nom_produit[sizeof(vente.nom_produit) - 1] = '\0';
+                } else {
+                    strcpy(vente.nom_produit, "Produit inconnu");
+                }
+
+                ajouter_vente(&vente);
+
+                if (mode_verbeux)
+                    verbose_printf("[INFO] Nouvelle vente ajoutée NUMV=%u pour '%s'\n", numv, vente.nom_produit);
+            }
+
+        } else if (buf[0] == 12 && n >= 11) {
+            // CODE 12 reçu : vente terminée
+            uint32_t numv;
+            uint16_t id, gagnant;
+            uint32_t prix;
+            memcpy(&id, buf + 1, 2); id = ntohs(id);
+            memcpy(&numv, buf + 3, 4); numv = ntohl(numv);
+            memcpy(&prix, buf + 7, 4); prix = ntohl(prix);
+            memcpy(&gagnant, buf + 11, 2); gagnant = ntohs(gagnant);
+
+            for (int i = 0; i < nb_ventes_actives; ++i) {
+                if (ventes_actives[i].numero_vente == numv) {
+                    ventes_actives[i].code12_envoye = true;
+                    ventes_actives[i].active = false;
+                    ventes_actives[i].derniere_activite = time(NULL);
+                    printf("[INFO] Vente NUMV=%u terminée, prix final=%u, gagnant=%u\n",
+                           numv, prix, gagnant);
+                    break;
+                }
+            }
+
+        } else if (buf[0] == 30 && n >= sizeof(MsgCode30)) {
+            handle_code30(buf, n, &src, &peerlist);
+
+        } else if (buf[0] == 31 && n >= sizeof(MsgCode31)) {
+            handle_code31(buf, n, &src, &peerlist);
+
+        } else {
+            verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
         }
+    }
+}
+
+
+
 
         if (FD_ISSET(tls_sock, &readfds)) {
             // Accepter une connexion TLS entrante
@@ -590,6 +557,6 @@ if (err_fp) fclose(err_fp);
 
 log_info("Fermeture du programme. Bye.\n");
 return 0;
-
 }
+
 

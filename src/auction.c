@@ -453,7 +453,7 @@ void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32
  * Traite une enchère reçue (message CODE 9 du protocole AuctionP2P).
  * Si la vente se termine, libère le superviseur associé.
  */
-void handle_incoming_bid(const unsigned char *msg, size_t msg_len) {
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len, PeerList *peerlist) {
     if (!msg || msg_len < 11 || msg[0] != 9)
         return;
 

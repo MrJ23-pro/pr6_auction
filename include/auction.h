@@ -7,22 +7,25 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <time.h>
+#include "peer.h"
 
 // Structure représentant une vente aux enchères
 
 typedef struct {
-    uint32_t numero_vente;           // Numéro unique de la vente
-    uint16_t id_superviseur;         // ID du pair superviseur de la vente
-    uint32_t prix_initial;           // Prix initial de la vente
-    uint32_t prix_courant;           // Prix actuel de l'enchère
-    uint16_t id_meilleur_encherisseur; // ID du meilleur enchérisseur actuel
-    bool active;                     // État de la vente (en cours/terminée)
-    time_t derniere_activite;        // Timestamp de la dernière activité
-    int duree_expiration;  
-    bool code11_envoye;          // Durée maximale sans nouvelle enchère (secondes)
+    uint32_t numero_vente;
+    uint16_t id_superviseur;
+    uint32_t prix_initial;
+    uint32_t prix_courant;
+    uint16_t id_meilleur_encherisseur;
+    bool active;
+    time_t derniere_activite;
+    int duree_expiration;
+    bool code11_envoye;
     bool code12_envoye;
-    char nom_produit[64];           // Nom du produit mis en vente
+    char nom_produit[64];  // déjà présent si utilisé
+    time_t dernier_heartbeat_superviseur;  // ← AJOUTE CETTE LIGNE
 } Auction;
+
 
 // Prototypes des fonctions de gestion d'une vente aux enchères
 void start_auction(Auction* auction, uint32_t numero_vente, uint16_t id_superviseur, uint32_t prix_initial, int duree_expiration);
@@ -40,7 +43,8 @@ extern int nb_ventes_actives;
 // Fonctions utilitaires pour les tests
 void write_uint16_be(uint16_t val, unsigned char *buf);
 void write_uint32_be(uint32_t val, unsigned char *buf);
-void handle_incoming_bid(const unsigned char *msg, size_t msg_len);
+void handle_incoming_bid(const unsigned char *msg, size_t msg_len, PeerList *peerlist);
+
 
 // --- Gestion CODE 11/12 (fin de vente)
 void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);
@@ -48,6 +52,9 @@ void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix);
 void handle_code_11(const unsigned char *msg, size_t msg_len);
 void handle_code_12(const unsigned char *msg, size_t msg_len);
 void superviseur_check_fin_vente();
+void send_code_16(uint16_t superviseur_id, uint32_t numv);
+void handle_code_16(const unsigned char *msg, size_t msg_len);
+
 
 #endif // AUCTION_H
 
