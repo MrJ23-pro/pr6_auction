@@ -1,2 +1,8 @@
 [ERREUR] Interface eth0 introuvable pour le multicast IPv6 !
 [ERREUR] Interface eth0 introuvable pour le multicast IPv6 !
+[PEER] Erreur : liste de pairs pleine
+[PEER] Erreur : liste de pairs pleine
+[PEER] Erreur : liste de pairs pleine
+[PEER] Erreur : liste de pairs pleine
+[PEER] Erreur : liste de pairs pleine
+[PEER] Erreur : liste de pairs pleine

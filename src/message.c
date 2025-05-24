@@ -17,7 +17,7 @@
 
 // Définition des constantes pour le multicast (identiques à celles dans auction.c)
 #define ENCHERES_PORT 12345     // Port pour les messages de vente
-#define ENCHERES_IPV6 "ff02::1234:5678"  // Adresse multicast IPv6 pour les enchères
+
 
 extern int mon_tcp_port; // Port TCP local du serveur
 extern uint32_t mon_id;       // ID du pair
@@ -468,12 +468,25 @@ void handle_code18(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     verbose_printf("[RECU] Notification de la disparition du pair ID=%u\n", id_disparu);
     
     // Vérifier si nous avons ce pair dans notre liste
+    bool deja_traite = false;
     for (int i = 0; i < peerlist->count; ++i) {
         if (peerlist->peers[i].id == id_disparu) {
+            // Ne pas traiter à nouveau si le pair est déjà inactif
+            if (!peerlist->peers[i].actif) {
+                verbose_printf("[INFO] Pair ID=%u déjà marqué comme inactif, ignoré\n", id_disparu);
+                deja_traite = true;
+                break;
+            }
+            
             peer_mark_inactive(&peerlist->peers[i], peerlist);
             verbose_printf("[INFO] Pair ID=%u marqué comme inactif\n", id_disparu);
             break;
         }
+    }
+    
+    // Si le pair n'est pas dans notre liste ou a déjà été traité, ne pas propager le message
+    if (deja_traite) {
+        return;
     }
 }
 
@@ -509,28 +522,31 @@ void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     
     uint16_t id_disparu;
     uint32_t numv;
+    
     memcpy(&id_disparu, buf + 1, 2);
     memcpy(&numv, buf + 3, 4);
+    
     id_disparu = ntohs(id_disparu);
     numv = ntohl(numv);
     
     verbose_printf("[RECU] Annulation de transaction NUMV=%u suite à la disparition du superviseur ID=%u\n", 
-                 numv, id_disparu);
+               numv, id_disparu);
     
-    // Marquer le pair comme inactif s'il est dans notre liste
-    Peer *p = peerlist_find_by_id(peerlist, id_disparu);
-    if (p != NULL && p->actif) {
-        p->actif = 0;
-        verbose_printf("[INFO] Superviseur ID=%u marqué comme inactif suite à CODE 16\n", id_disparu);
-    }
-    
-    // Annuler la vente dans notre liste locale
+    // Rechercher la vente correspondante et la marquer comme inactive
     extern int nb_ventes_actives;
     extern Auction ventes_actives[];
     
+    bool vente_deja_traitee = false;
     for (int i = 0; i < nb_ventes_actives; ++i) {
         if (ventes_actives[i].numero_vente == numv) {
-            ventes_actives[i].active = 0; // 0 pour inactif
+            if (!ventes_actives[i].active) {
+                // La vente est déjà inactive, pas besoin de la traiter à nouveau
+                verbose_printf("[INFO] Vente NUMV=%u déjà annulée, ignoré\n", numv);
+                vente_deja_traitee = true;
+                break;
+            }
+            
+            ventes_actives[i].active = 0; // Marquer comme inactive
             printf("[INFO] Vente NUMV=%u annulée suite à la disparition du superviseur ID=%u\n", 
                    numv, id_disparu);
             break;
@@ -538,12 +554,25 @@ void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     }
     
     // Vérifier si nous avons ce pair dans notre liste
+    bool pair_deja_traite = false;
     for (int i = 0; i < peerlist->count; ++i) {
         if (peerlist->peers[i].id == id_disparu) {
+            // Ne pas traiter à nouveau si le pair est déjà inactif
+            if (!peerlist->peers[i].actif) {
+                verbose_printf("[INFO] Pair ID=%u déjà marqué comme inactif, ignoré\n", id_disparu);
+                pair_deja_traite = true;
+                break;
+            }
+            
             peer_mark_inactive(&peerlist->peers[i], peerlist);
             verbose_printf("[INFO] Pair ID=%u marqué comme inactif (superviseur disparu)\n", id_disparu);
             break;
         }
+    }
+    
+    // Si la vente et le pair ont déjà été traités, ne pas propager le message
+    if (vente_deja_traitee && pair_deja_traite) {
+        return;
     }
 }
 

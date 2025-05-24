@@ -21,8 +21,6 @@ void liberer_superviseur(uint16_t id);
 // OBLIGER DE CHANGER ÇA
 #define MAX_AUCTIONS 8
 #define MAX_SUPERVISEURS 16 // Nombre max de superviseurs connus
-#define ENCHERES_IPV6 "ff15::1" // Exemple d'adresse de multidiffusion
-#define ENCHERES_PORT 12345     // Exemple de port
 
 /**
  * Structure pour suivre l'état de chaque superviseur du réseau
@@ -64,7 +62,7 @@ int nb_ventes_actives = 0;
 // ================== GESTION FIN DE VENTE (CODE 11/12) ==================
 #include <sys/select.h>
 
-#define T3_TIMEOUT 30 // Par défaut, t3=30s, à ajuster si besoin
+#define T3_TIMEOUT 30 // Par défaut, t3=30s
 
 // Prototypes internes
 void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);

@@ -481,9 +481,13 @@ if (!log_fp || !err_fp) {
                 } else if (buf[0] == 16 && n >= 7) {
                     // CODE 16 reçu : annulation de transaction suite à la disparition d'un superviseur
                     handle_code16(buf, n, &src, &peerlist);
-                } else if (buf[0] == 17 && n >= 7) {
+                } else if (buf[0] == 17) {
                     // CODE 17 reçu : annulation d'une demande de validation en cas de conflit
-                    handle_code17(buf, n, &src);
+                    if (n >= 7) {
+                        handle_code17(buf, n, &src);
+                    } else {
+                        verbose_printf("[RECU] Message CODE 17 trop court (len=%zd)\n", n);
+                    }
                 } else if (buf[0] == 18 && n >= 3) {
                     // CODE 18 reçu : notification de la disparition d'un pair non superviseur
                     handle_code18(buf, n, &src, &peerlist);
