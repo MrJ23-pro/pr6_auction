@@ -277,22 +277,22 @@ if (!log_fp || !err_fp) {
                     if (est_superviseur) {
                         // Si c'est un superviseur, envoyer un CODE 16 (annulation de transaction)
                         send_code16(udp_sock, peerlist.peers[i].id, vente_supervisee, &peerlist);
-                        verbose_printf("[PROTO] Superviseur %u inactif, vente %u annulée, CODE 16 envoyé\n", 
-                                    peerlist.peers[i].id, vente_supervisee);
+                        printf("[PROTO] Superviseur %u inactif, vente %u annulée, CODE 16 envoyé\n", 
+                               peerlist.peers[i].id, vente_supervisee);
                     } else {
                         // Sinon, envoyer un CODE 18 (notification de pair inactif)
                         send_code18(udp_sock, peerlist.peers[i].id, &peerlist);
-                        verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+                        printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
                     }
                 }
             }
         }
         
-        // Supprimer les pairs inactifs de la liste
-        int removed = peerlist_remove_inactive(&peerlist,mon_id);
-        if (removed > 0) {
-            verbose_printf("[PEERLIST] %d pairs inactifs supprimés de la liste\n", removed);
-        }
+        // Maintenant, supprimer réellement les pairs inactifs
+        peerlist_actually_remove_inactive(&peerlist, mon_id);
+        
+        // Nous n'avons plus besoin d'afficher un message ici, car la fonction peerlist_actually_remove_inactive
+        // affiche déjà un message pour chaque pair supprimé
         // Tick relance UDP CODE 4/7
         retry_tick(udp_sock);
     

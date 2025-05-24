@@ -39,6 +39,7 @@ void peer_mark_inactive(Peer *p);
 void peer_ping_all(int udp_sock, PeerList *plist);
 Peer* peerlist_find_by_addr(PeerList *plist, struct sockaddr_in6 *addr);
 int peer_is_active(Peer *p);
-int peerlist_remove_inactive(PeerList *plist,uint16_t mon_id);
+int peerlist_remove_inactive(PeerList *plist, uint16_t mon_id);
+void peerlist_actually_remove_inactive(PeerList *plist, uint16_t mon_id);
 
 #endif // PEER_H

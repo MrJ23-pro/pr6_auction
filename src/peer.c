@@ -34,8 +34,34 @@ int peer_is_active(Peer *p) {
 
 // Supprime les pairs inactifs de la liste
 // Retourne le nombre de pairs supprimés
+// Note: Cette fonction ne supprime plus immédiatement les pairs inactifs
+// pour permettre de vérifier d'abord s'ils sont superviseurs d'une vente
 int peerlist_remove_inactive(PeerList *plist, uint16_t mon_id) {
     int removed = 0;    
+    int i = 0;
+    
+    // Compter le nombre de pairs inactifs pour le rapport
+    for (i = 0; i < plist->count; i++) {
+        // Ne pas compter notre propre ID
+        if (plist->peers[i].id == mon_id) {
+            continue;
+        }
+        
+        // Si le pair est inactif, l'ajouter au compteur
+        if (!plist->peers[i].actif) {
+            removed++;
+        }
+    }
+    
+    // Ne plus supprimer les pairs inactifs ici
+    // Cela sera fait plus tard, après avoir vérifié s'ils sont superviseurs
+    
+    return removed;
+}
+
+// Supprime réellement les pairs inactifs de la liste
+// À appeler après avoir vérifié s'ils sont superviseurs
+void peerlist_actually_remove_inactive(PeerList *plist, uint16_t mon_id) {
     int i = 0;
     
     while (i < plist->count) {
@@ -57,15 +83,12 @@ int peerlist_remove_inactive(PeerList *plist, uint16_t mon_id) {
             
             // Décrémenter le compteur de pairs
             plist->count--;
-            removed++;
             
             // Ne pas incrémenter i car nous avons décalé les éléments
         } else {
             i++;
         }
     }
-    
-    return removed;
 }
 
 // Boucle utilitaire pour pinger tous les pairs actifs
