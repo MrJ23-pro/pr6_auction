@@ -13,24 +13,14 @@ void liberer_superviseur(uint16_t id);
 #include "log.h"
 #include "../include/retry.h"
 
-/**
- * Définition des constantes pour le nombre maximum de ventes et l'adresse de multidiffusion.
- * MAX_AUCTIONS : nombre maximum de ventes actives pouvant être gérées simultanément.
- * ENCHERES_IPV6 : adresse de multidiffusion pour les messages de vente.
- * ENCHERES_PORT : port utilisé pour les messages de vente.
- */
-/// ATTENTION NORMALEMTN ON PEUT PAS ETRE EN ACCORD ON PEUT FACILEMENT CHANGER
-// OBLIGER DE CHANGER ÇA
 #define MAX_AUCTIONS 8
-#define MAX_SUPERVISEURS 16 // Nombre max de superviseurs connus
+#define MAX_SUPERVISEURS 16  // A voir si on doit augmenter plus tard
 
-/**
- * Structure pour suivre l'état de chaque superviseur du réseau
- * - id : identifiant du pair
- * - occupe : true s'il supervise une vente
- * - numv_actif : numéro de la vente supervisée (0 si libre)
- * - dernier_numv : dernière vente supervisée (pour l'équilibrage)
- */
+// Pour chaque superviseur on garde :
+// - son id
+// - s'il est occupé ou pas
+// - le numéro de sa vente en cours (0 = pas de vente)
+// - son dernier numéro de vente (pour répartir la charge)
 typedef struct {
     uint16_t id;
     bool occupe;
@@ -41,20 +31,11 @@ typedef struct {
 Superviseur superviseurs[MAX_SUPERVISEURS];
 int nb_superviseurs = 0; // À initialiser selon la découverte réseau
 
-/**
- * Définition des variables globales.
- * mon_id : identifiant unique du superviseur, à définir dans le code principal.
- * mode_verbeux : mode de fonctionnement, 0 pour silencieux, 1 pour verbeux.
- */
+
 extern uint16_t mon_id; // À définir dans le code principal
 extern int mode_verbeux;       // 0: silencieux, 1: verbeux  pour debugger
 
-/**
- * Définition des variables statiques pour gérer les ventes.
- * compteur_ventes : compteur interne pour générer des numéros uniques de vente.
- * ventes_actives : tableau des ventes actives, de taille MAX_AUCTIONS.
- * nb_ventes_actives : nombre de ventes actives en cours.
- */
+
 static uint32_t compteur_ventes = 0; // Compteur interne pour générer des numéros uniques
 Auction ventes_actives[MAX_AUCTIONS];
 int nb_ventes_actives = 0;

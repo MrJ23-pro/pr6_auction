@@ -16,6 +16,8 @@
 
 
 // Crée un socket multicast IPv6
+// Crée une socket pour le multicast
+// Retourne le fd de la socket ou -1 si erreur
 int create_multicast_socket(const char* multicast_ip, int port) {
     int sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (sock < 0) {
@@ -63,6 +65,10 @@ int create_multicast_socket(const char* multicast_ip, int port) {
 }
 
 // Envoie un message multicast
+// Envoie un message en multicast
+// sock : la socket déjà créée
+// msg : les données à envoyer
+// ip/port : où envoyer
 void send_multicast(int sock, const uint8_t* msg, size_t msg_len, const char* ip, int port) {
     struct sockaddr_in6 addr;
     memset(&addr, 0, sizeof(addr));
@@ -74,6 +80,9 @@ void send_multicast(int sock, const uint8_t* msg, size_t msg_len, const char* ip
 }
 
 // Crée un serveur TCP IPv6
+// Crée un serveur TCP qui écoute sur le port donné
+// Si port=0, choisis un port dispo
+// Retourne le socket ou -1 si erreur
 int create_tcp_server(int* port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
@@ -114,6 +123,8 @@ int create_tcp_server(int* port) {
 
 
 // Connexion TCP à un pair
+// Se connecte à un pair en TCP
+// Retourne le socket ou -1 si erreur
 int connect_to_peer(const char* ipv6_addr, int port) {
     int sock = socket(AF_INET6, SOCK_STREAM, 0);
     if (sock < 0) {
@@ -137,18 +148,22 @@ int connect_to_peer(const char* ipv6_addr, int port) {
 }
 
 // Initialisation de la bibliothèque OpenSSL
+// Initialise OpenSSL (à appeler au début du programme)
 void init_openssl(void) {
     SSL_load_error_strings();
     OpenSSL_add_ssl_algorithms();
 }
 
 // Nettoyage de la bibliothèque OpenSSL
+// Nettoie OpenSSL (à appeler à la fin du programme)
 void cleanup_openssl(void) {
     EVP_cleanup();
 }
 
 // Création d'un contexte SSL pour le serveur
-SSL_CTX *create_server_context(void) {
+// Crée le contexte SSL pour le serveur
+// À libérer avec SSL_CTX_free
+SSL_CTX* create_server_context(void) {
     const SSL_METHOD *method;
     SSL_CTX *ctx;
 
@@ -193,6 +208,9 @@ SSL_CTX *create_client_context(void) {
 }
 
 // Création d'un serveur TLS
+// Crée un serveur TLS qui écoute sur le port
+// Si port=0, choisis un port dispo
+// Retourne le socket ou -1 si erreur
 int create_tls_server(int* port, SSL_CTX **ctx) {
     int server_socket = create_tcp_server(port);
     if (server_socket < 0) {
@@ -203,17 +221,22 @@ int create_tls_server(int* port, SSL_CTX **ctx) {
     return server_socket;
 }
 
-// Accepter une connexion TLS entrante
+// Accepte une connexion et setup le TLS
+// server_socket : le socket qui écoute
+// ctx : le contexte SSL
+// retourne la connexion ou NULL si erreur
 TLSConnection *accept_tls_connection(int server_socket, SSL_CTX *ctx) {
     struct sockaddr_in6 addr;
     socklen_t len = sizeof(addr);
     
+    // Accepte la connexion TCP
     int client_socket = accept(server_socket, (struct sockaddr*)&addr, &len);
     if (client_socket < 0) {
         log_error("[TLS] Erreur accept() socket\n");
         return NULL;
     }
 
+    // Alloue et setup la structure de connexion
     TLSConnection *conn = malloc(sizeof(TLSConnection));
     if (!conn) {
         log_error("[TLS] malloc échoué pour TLSConnection\n");
@@ -226,6 +249,7 @@ TLSConnection *accept_tls_connection(int server_socket, SSL_CTX *ctx) {
     conn->ssl = SSL_new(ctx);
     SSL_set_fd(conn->ssl, client_socket);
 
+    // Fait le handshake SSL
     if (SSL_accept(conn->ssl) <= 0) {
         log_error("[TLS] SSL_accept échoué\n");
         ERR_print_errors_fp(stderr);
@@ -284,16 +308,22 @@ TLSConnection *connect_tls_to_peer(const char* ipv6_addr, int port) {
 }
 
 // Lire des données via TLS
+// Lit des données depuis une connexion TLS
+// Comme un read() normal mais avec TLS
 int tls_read(TLSConnection *conn, void *buffer, size_t len) {
     return SSL_read(conn->ssl, buffer, len);
 }
 
 // Écrire des données via TLS
+// Écrit des données dans une connexion TLS
+// Comme un write() normal mais avec TLS
 int tls_write(TLSConnection *conn, const void *buffer, size_t len) {
     return SSL_write(conn->ssl, buffer, len);
 }
 
 // Fermer une connexion TLS
+// Ferme proprement une connexion TLS
+// Libère aussi la mémoire
 void tls_close(TLSConnection *conn) {
     if (!conn) return;
     

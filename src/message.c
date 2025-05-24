@@ -207,8 +207,8 @@ void handle_code1(const unsigned char *buf, size_t len, struct sockaddr_in6 *src
     
     // Vérification de l'intégrité de l'ID et de la clé
     int integrity_result = integrity_verify_message(msg.id, p->pubkey, 
-                                                  msg.mess, msg.lmess,
-                                                  msg.sig, msg.lsig);
+                                                msg.mess, msg.lmess,
+                                                msg.sig, msg.lsig);
     
     if (integrity_result != INTEGRITY_OK) {
         log_error("[ALERTE] %s pour ID %u\n", 
@@ -530,7 +530,7 @@ void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     numv = ntohl(numv);
     
     verbose_printf("[RECU] Annulation de transaction NUMV=%u suite à la disparition du superviseur ID=%u\n", 
-               numv, id_disparu);
+            numv, id_disparu);
     
     // Rechercher la vente correspondante et la marquer comme inactive
     extern int nb_ventes_actives;
