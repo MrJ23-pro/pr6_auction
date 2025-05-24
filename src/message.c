@@ -15,9 +15,10 @@
 #include <string.h>  // pour strerror()
 #include <errno.h>
 
-// Définition des constantes pour le multicast (identiques à celles dans auction.c)
+// Définition des constantes pour le multicast
 #define ENCHERES_PORT 12345     // Port pour les messages de vente
-#define ENCHERES_IPV6 "ff02::1234:5678"  // Adresse multicast IPv6 pour les enchères
+// Utilisation de l'adresse ENCHERES_IPV6 définie dans auction.h
+#define LIAISON_IPV6 "ff02::1234:5678"  // Adresse multicast IPv6 pour rejoindre le système
 
 extern int mon_tcp_port; // Port TCP local du serveur
 extern uint32_t mon_id;       // ID du pair
@@ -261,7 +262,7 @@ int send_code2(int sockfd, struct sockaddr_in6 *dest, uint32_t id, const unsigne
         memcpy(buf + pos, msg.signatures[i].sig, lsigs[i]); pos += lsigs[i];
     }
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
-    if (sent != len) {
+    if (sent < 0 || (size_t)sent != len) {
         log_error("[ERREUR] sendto (CODE 2): %s\n", strerror(errno));
         return -1;
     }
@@ -335,7 +336,7 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
         memcpy(buf + pos, msg.signatures[i].sig, lsigs[i]); pos += lsigs[i];
     }
     ssize_t sent = sendto(sockfd, buf, len, 0, (struct sockaddr *)dest, sizeof(*dest));
-    if (sent != len) {
+    if (sent < 0 || (size_t)sent != len) {
         log_error("[ERREUR] sendto (CODE 20): %s\n", strerror(errno));
         return -1;
     }
