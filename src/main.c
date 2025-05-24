@@ -392,11 +392,13 @@ if (!log_fp || !err_fp) {
                     char addr_str[INET6_ADDRSTRLEN];
                     inet_ntop(AF_INET6, &src.sin6_addr, addr_str, sizeof(addr_str));
                     log_info("[RECU] Réponse à JOIN reçue (CODE 4) depuis %s\n", addr_str);
-                    // 🔽 Nouveau : ajoute le pair à la liste
-    uint32_t id;
-    uint16_t port;
-    memcpy(&id, buf + 1, 4); id = ntohl(id);
-    memcpy(&port, buf + 5, 2); port = ntohs(port);
+                    
+                    // Traiter le message CODE 4 en utilisant la structure Message
+                    Message *msg = (Message *)buf;
+                    uint32_t id = ntohl(msg->id);
+                    uint16_t port = ntohs(msg->port);
+                    
+                    verbose_printf("[DEBUG] Message CODE 4 reçu avec ID=%u, PORT=%u\n", id, port);
     
     Peer new_peer;
     peer_init(&new_peer, id, src.sin6_addr, port, NULL);
