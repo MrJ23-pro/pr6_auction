@@ -19,12 +19,82 @@
 #include "log.h"
 #include <signal.h>
 #include <ctype.h>  // Pour toupper()
+#include <pthread.h> // Pour les threads
+#include <stdbool.h>
 
-// Variables globales pour le gestionnaire de signal
-static int udp_socket_global = -1;
-static uint32_t mon_id_global = 0;
-static bool join_effectue_global = false;
-static PeerList *peerlist_global = NULL; // Pointeur vers la liste des pairs
+// Variables globales pour le gestionnaire de signal et l'ensemble du programme
+int udp_socket_global = -1; // Rendu global pour être accessible depuis peer.c
+uint32_t mon_id_global = 0;
+bool join_effectue_global = false;
+PeerList *peerlist_global = NULL; // Pointeur vers la liste des pairs
+
+// Mutex pour protéger l'accès à la liste des pairs
+pthread_mutex_t peerlist_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+// Fonction exécutée par le thread de vérification des pairs inactifs
+void* inactive_peers_thread(void* arg) {
+    (void)arg; // Éviter l'avertissement de paramètre non utilisé
+    
+    while (1) {
+        // Attendre 5 secondes entre chaque vérification
+        sleep(5);
+        
+        if (!join_effectue_global) {
+            continue; // Ne rien faire si JOIN n'a pas été effectué
+        }
+        
+        time_t now = time(NULL);
+        int inactive_count = 0;
+        
+        // Verrouiller le mutex avant d'accéder à la liste des pairs
+        pthread_mutex_lock(&peerlist_mutex);
+        
+        // Vérifier chaque pair pour détecter l'inactivité
+        for (int i = 0; i < peerlist_global->count; ++i) {
+            if (peerlist_global->peers[i].actif && 
+                (now - peerlist_global->peers[i].last_seen) > TIMEOUT) {
+                
+                // Marquer le pair comme inactif
+                peer_mark_inactive(&peerlist_global->peers[i], peerlist_global);
+                inactive_count++;
+            }
+        }
+        
+        // Déverrouiller le mutex après avoir accédé à la liste des pairs
+        pthread_mutex_unlock(&peerlist_mutex);
+        
+        if (inactive_count > 0) {
+            printf("[INFO] %d pairs inactifs détectés et traités\n", inactive_count);
+        }
+    }
+    
+    return NULL;
+}
+
+// Fonction exécutée par le thread d'envoi des pings
+void* ping_thread(void* arg) {
+    (void)arg; // Éviter l'avertissement de paramètre non utilisé
+    
+    while (1) {
+        // Attendre 10 secondes entre chaque envoi de pings
+        sleep(10);
+        
+        if (!join_effectue_global) {
+            continue; // Ne rien faire si JOIN n'a pas été effectué
+        }
+        
+        // Verrouiller le mutex avant d'accéder à la liste des pairs
+        pthread_mutex_lock(&peerlist_mutex);
+        
+        // Envoyer des pings à tous les pairs actifs
+        peer_ping_all(udp_socket_global, peerlist_global);
+        
+        // Déverrouiller le mutex après avoir accédé à la liste des pairs
+        pthread_mutex_unlock(&peerlist_mutex);
+    }
+    
+    return NULL;
+}
 
 // Gestionnaire de signal pour Ctrl+C
 void handle_sigint(int sig) {
@@ -37,9 +107,14 @@ void handle_sigint(int sig) {
         mcast_addr.sin6_port = htons(MULTICAST_PORT);
         inet_pton(AF_INET6, MULTICAST_GROUP, &mcast_addr.sin6_addr);
         
+        // Verrouiller le mutex avant d'accéder à la liste des pairs
+        pthread_mutex_lock(&peerlist_mutex);
+        
         // Utiliser la fonction dédiée pour envoyer le message de départ
-        // Maintenant nous avons accès à la liste des pairs globale
         send_code13_quit(udp_socket_global, &mcast_addr, peerlist_global);
+        
+        // Déverrouiller le mutex après avoir accédé à la liste des pairs
+        pthread_mutex_unlock(&peerlist_mutex);
     }
     
     // Terminer le programme
@@ -146,12 +221,29 @@ mreq.ipv6mr_interface = iface;
     char cmd[128];
     PeerList peerlist;
     peerlist_init(&peerlist);
-    // Initialiser la variable globale pour le gestionnaire de signal
+    
+    // Initialiser la variable globale pour le gestionnaire de signal et les threads
     peerlist_global = &peerlist;
-    time_t last_ping = time(NULL);
     retry_init();
+    
     // Utiliser la constante TIMEOUT définie dans peer.h (10 secondes)
     #define PING_INTERVAL 10   // Fréquence des pings (toutes les 10 secondes)
+    
+    // Créer les threads pour la vérification des pairs inactifs et l'envoi des pings
+    pthread_t inactive_thread, ping_thread_id;
+    if (pthread_create(&inactive_thread, NULL, inactive_peers_thread, NULL) != 0) {
+        log_error("[ERREUR] Impossible de créer le thread de vérification des pairs inactifs\n");
+        close(udp_sock);
+        return 1;
+    }
+    
+    if (pthread_create(&ping_thread_id, NULL, ping_thread, NULL) != 0) {
+        log_error("[ERREUR] Impossible de créer le thread d'envoi des pings\n");
+        close(udp_sock);
+        return 1;
+    }
+    
+    printf("[INFO] Threads de vérification des pairs inactifs et d'envoi des pings créés avec succès\n");
 
     // Création du serveur TLS au lieu de TCP
     SSL_CTX *server_ctx = NULL;
@@ -195,101 +287,8 @@ if (!log_fp || !err_fp) {
         struct timeval tv;
         tv.tv_sec = 1; tv.tv_usec = 0;
         if (select(maxfd+1, &readfds, NULL, NULL, &tv) < 0) break;
-
-        // Gestion du ping/timeout pairs (toutes les PING_INTERVAL secondes)
-        time_t now = time(NULL);
-        if (now - last_ping >= PING_INTERVAL) {
-            // Envoyer des pings seulement si au moins PING_INTERVAL secondes se sont écoulées
-            // Compter le nombre de pairs actifs avant le ping
-            int active_peers_before = 0;
-            for (int i = 0; i < peerlist.count; ++i) {
-                if (peerlist.peers[i].actif && peerlist.peers[i].id != mon_id) {
-                    active_peers_before++;
-                }
-            }
-           
-            
-            // Envoyer les pings
-            peer_ping_all(udp_sock, &peerlist);
-            last_ping = now;
-            
-            
-            // Afficher un message résumé des pings
-            if (active_peers_before > 0) {
-                verbose_printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
-            }
-            //  for (int i = 0; i < peerlist.count; i++) {
-            //      if (peerlist.peers[i].actif/* && !peer_is_active(&peerlist.peers[i])*/) {
-            //         peerlist.peers[i].actif = 0; // Marquer le pair comme inactif
-            //         active_peers_before--; // Décrémenter le compteur
-            //         verbose_printf("[INFO] Pair %d est devenu inactif\n", peerlist.peers[i].id);
-            //     }
-            //  }
-              for (int i = 0; i < peerlist.count; ++i) {
-        if (peerlist.peers[i].actif && !peer_is_active(&peerlist.peers[i])) {
-            peerlist.peers[i].actif = 0; // Marquer le pair comme inactif
-            active_peers_before--; // Décrémenter le compteur
-            verbose_printf("[INFO] Pair %d est devenu inactif\n", peerlist.peers[i].id);
-        }
-    }
         
-            
-            
-        }
-        // Vérifier les pairs inactifs et les marquer comme tels
-        for (int i = 0; i < peerlist.count; ++i) {
-            // Ne pas vérifier l'inactivité pour soi-même
-            if (peerlist.peers[i].id == mon_id) {
-                continue;
-            }
-            
-            // Vérifier si le pair est inactif seulement s'il est marqué comme actif
-            // et s'il n'a pas répondu depuis TIMEOUT secondes
-            if (peerlist.peers[i].actif && (now - peerlist.peers[i].last_seen) > TIMEOUT) {
-                // Vérifier si on a envoyé au moins 2 pings avant de marquer comme inactif
-                if ((now - peerlist.peers[i].last_ping) > PING_INTERVAL * 2) {
-                    // Marquer le pair comme inactif
-                    peer_mark_inactive(&peerlist.peers[i]);
-                    
-                    // Vérifier si ce pair est un superviseur d'une vente active
-                    bool est_superviseur = false;
-                    uint32_t vente_supervisee = 0;
-                    
-                    printf("[DEBUG] Vérification si le pair inactif ID=%u est superviseur d'une vente\n", peerlist.peers[i].id);
-                    printf("[DEBUG] Nombre de ventes actives: %d\n", nb_ventes_actives);
-                    
-                    // Parcourir les ventes actives pour vérifier si ce pair est un superviseur
-                    for (int j = 0; j < nb_ventes_actives; ++j) {
-                        printf("[DEBUG] Vente %d: NUMV=%u, SUP=%u, active=%d\n", 
-                               j, ventes_actives[j].numero_vente, ventes_actives[j].id_superviseur, ventes_actives[j].active);
-                        
-                        if (ventes_actives[j].active && ventes_actives[j].id_superviseur == peerlist.peers[i].id) {
-                            est_superviseur = true;
-                            vente_supervisee = ventes_actives[j].numero_vente;
-                            // Marquer la vente comme inactive
-                            ventes_actives[j].active = false;
-                            printf("[DEBUG] Pair ID=%u est superviseur de la vente NUMV=%u, vente marquée comme inactive\n", 
-                                   peerlist.peers[i].id, vente_supervisee);
-                            break;
-                        }
-                    }
-                    
-                    if (est_superviseur) {
-                        // Si c'est un superviseur, envoyer un CODE 16 (annulation de transaction)
-                        send_code16(udp_sock, peerlist.peers[i].id, vente_supervisee, &peerlist);
-                        printf("[PROTO] Superviseur %u inactif, vente %u annulée, CODE 16 envoyé\n", 
-                               peerlist.peers[i].id, vente_supervisee);
-                    } else {
-                        // Sinon, envoyer un CODE 18 (notification de pair inactif)
-                        send_code18(udp_sock, peerlist.peers[i].id, &peerlist);
-                        printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
-                    }
-                }
-            }
-        }
-        
-        // Maintenant, supprimer réellement les pairs inactifs
-        peerlist_actually_remove_inactive(&peerlist, mon_id);
+        // La gestion des pings et des pairs inactifs est maintenant gérée par des threads dédiés
         
         // Nous n'avons plus besoin d'afficher un message ici, car la fonction peerlist_actually_remove_inactive
         // affiche déjà un message pour chaque pair supprimé

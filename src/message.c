@@ -360,7 +360,7 @@ void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     for (int i = 0; i < peerlist->count; ++i) {
         if (peerlist->peers[i].id == id) {
             printf("[INFO] Pair ID=%u a quitté volontairement le système\n", id);
-            peer_mark_inactive(&peerlist->peers[i]);
+            peer_mark_inactive(&peerlist->peers[i], peerlist);
             break;
         }
     }
@@ -470,7 +470,7 @@ void handle_code18(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     // Vérifier si nous avons ce pair dans notre liste
     for (int i = 0; i < peerlist->count; ++i) {
         if (peerlist->peers[i].id == id_disparu) {
-            peer_mark_inactive(&peerlist->peers[i]);
+            peer_mark_inactive(&peerlist->peers[i], peerlist);
             verbose_printf("[INFO] Pair ID=%u marqué comme inactif\n", id_disparu);
             break;
         }
@@ -540,7 +540,7 @@ void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
     // Vérifier si nous avons ce pair dans notre liste
     for (int i = 0; i < peerlist->count; ++i) {
         if (peerlist->peers[i].id == id_disparu) {
-            peer_mark_inactive(&peerlist->peers[i]);
+            peer_mark_inactive(&peerlist->peers[i], peerlist);
             verbose_printf("[INFO] Pair ID=%u marqué comme inactif (superviseur disparu)\n", id_disparu);
             break;
         }

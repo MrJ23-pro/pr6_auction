@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <netinet/in.h>
+#include <stdbool.h>
 
 #define MAX_PEERS 8
 #define PUBKEY_SIZE 64  // Taille pour la clé publique
@@ -35,7 +36,7 @@ void create_local_peer(Peer *local, uint32_t id, struct in6_addr ip, int port);
 
 // --- Fonctions P2P robustesse ---
 void peer_send_ping(int udp_sock, Peer *p);
-void peer_mark_inactive(Peer *p);
+void peer_mark_inactive(Peer *p, PeerList *plist);
 void peer_ping_all(int udp_sock, PeerList *plist);
 Peer* peerlist_find_by_addr(PeerList *plist, struct sockaddr_in6 *addr);
 int peer_is_active(Peer *p);

@@ -1,4 +1,5 @@
 #include "../include/peer.h"
+#include "../include/auction.h"
 #include <string.h>
 #include <time.h>
 #include <stdio.h>
@@ -19,11 +20,51 @@ void peer_send_ping(int udp_sock, Peer *p) {
     // verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
 }
 
-// Marque un pair comme inactif
-void peer_mark_inactive(Peer *p) {
+// Marque un pair comme inactif et vérifie s'il est superviseur d'une vente
+void peer_mark_inactive(Peer *p, PeerList *plist) {
+    extern int udp_socket_global; // Socket UDP global déclaré dans main.c
     p->actif = 0;
     printf("[INFO] Pair ID=%u a quitté le système (inactif)\n", p->id);
     verbose_printf("[PEER] Pair ID=%u marqué comme inactif\n", p->id);
+    
+    // Vérifier si ce pair est un superviseur d'une vente active
+    extern int nb_ventes_actives;
+    extern Auction ventes_actives[];
+    
+    printf("[DEBUG] Vérification si le pair inactif ID=%u est superviseur d'une vente\n", p->id);
+    printf("[DEBUG] Nombre de ventes actives: %d\n", nb_ventes_actives);
+    
+    bool est_superviseur = false;
+    uint32_t vente_supervisee = 0;
+    
+    // Parcourir les ventes actives pour vérifier si ce pair est un superviseur
+    for (int j = 0; j < nb_ventes_actives; ++j) {
+        printf("[DEBUG] Vente %d: NUMV=%u, SUP=%u, active=%d\n", 
+               j, ventes_actives[j].numero_vente, ventes_actives[j].id_superviseur, ventes_actives[j].active);
+        
+        if (ventes_actives[j].active && ventes_actives[j].id_superviseur == p->id) {
+            est_superviseur = true;
+            vente_supervisee = ventes_actives[j].numero_vente;
+            // Marquer la vente comme inactive
+            ventes_actives[j].active = 0; // 0 pour inactif
+            printf("[DEBUG] Pair ID=%u est superviseur de la vente NUMV=%u, vente marquée comme inactive\n", 
+                   p->id, vente_supervisee);
+            break;
+        }
+    }
+    
+    if (est_superviseur) {
+        // Si c'est un superviseur, envoyer un CODE 16 (annulation de transaction)
+        extern void send_code16(int sockfd, uint16_t id_disparu, uint32_t numv, PeerList *peerlist);
+        send_code16(udp_socket_global, p->id, vente_supervisee, plist);
+        printf("[PROTO] Superviseur %u inactif, vente %u annulée, CODE 16 envoyé\n", 
+               p->id, vente_supervisee);
+    } else {
+        // Sinon, envoyer un CODE 18 (notification de pair inactif)
+        extern void send_code18(int sockfd, uint16_t id_disparu, PeerList *peerlist);
+        send_code18(udp_socket_global, p->id, plist);
+        printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", p->id);
+    }
 }
 
 // Vérifie si un pair est actif en fonction de son dernier temps d'activité
