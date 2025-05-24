@@ -34,8 +34,8 @@ int peer_is_active(Peer *p) {
 
 // Supprime les pairs inactifs de la liste
 // Retourne le nombre de pairs supprimés
-int peerlist_remove_inactive(PeerList *plist,uint32_t mon_id) {
-    int removed = 0;
+int peerlist_remove_inactive(PeerList *plist, uint16_t mon_id) {
+    int removed = 0;    
     int i = 0;
     
     while (i < plist->count) {

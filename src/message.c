@@ -341,15 +341,15 @@ int send_code20(int sockfd, struct sockaddr_in6 *dest, uint32_t id, uint8_t nb, 
 // CODE 13 : Traitement d'un message de départ volontaire
 void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
     (void)src; // Ignorer le paramètre non utilisé
-    if (len < 5) {
+    if (len < 3) {
         verbose_printf("[ERREUR] Message CODE 13 trop court\n");
         return;
     }
     
     // Extraire l'ID du pair qui quitte
-    uint32_t id;
-    memcpy(&id, buf+1, 4);
-    id = ntohl(id);
+    uint16_t id;
+    memcpy(&id, buf+1, 2);
+    id = ntohs(id);
     
     // Rechercher le pair dans la liste et le marquer comme inactif
     for (int i = 0; i < peerlist->count; ++i) {
@@ -364,14 +364,14 @@ void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
 // CODE 13 : Envoi d'un message de départ volontaire
 void send_code13_quit(int sockfd, struct sockaddr_in6 *mcast_addr) {
     // Préparer le message CODE 13 (départ volontaire)
-    unsigned char quit_msg[5]; // Augmenter la taille pour contenir un uint32_t
+    unsigned char quit_msg[3];
     quit_msg[0] = 13; // CODE 13
-    uint32_t id_net = htonl(mon_id);
-    memcpy(quit_msg + 1, &id_net, 4);
+    uint16_t id_net = htons((uint16_t)mon_id); // Convertir mon_id (uint32_t) en uint16_t
+    memcpy(quit_msg + 1, &id_net, 2);
     
     // Envoyer le message en multicast
-    ssize_t sent = sendto(sockfd, quit_msg, 5, 0, (struct sockaddr*)mcast_addr, sizeof(*mcast_addr));
-    if (sent != 5) {
+    ssize_t sent = sendto(sockfd, quit_msg, 3, 0, (struct sockaddr*)mcast_addr, sizeof(*mcast_addr));
+    if (sent != 3) {
         verbose_printf("[ERREUR] Envoi du message CODE 13 échoué: %s\n", strerror(errno));
     } else {
         printf("[INFO] Message de départ envoyé aux autres pairs\n");
