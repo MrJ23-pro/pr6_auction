@@ -15,9 +15,9 @@
 #include <string.h> // pour strerror()
 #include <errno.h>
 
-// Définition des constantes pour le multicast (identiques à celles dans auction.c)
+// Utilisation des constantes pour le multicast définies dans auction.h
 #define ENCHERES_PORT 12345             // Port pour les messages de vente
-#define ENCHERES_IPV6 "ff02::1234:5678" // Adresse multicast IPv6 pour les enchères
+// ENCHERES_IPV6 est défini dans auction.h
 
 extern int mon_tcp_port; // Port TCP local du serveur
 extern uint32_t mon_id;  // ID du pair
