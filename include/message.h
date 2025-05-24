@@ -36,6 +36,10 @@ void handle_code4_response(int sockfd, struct sockaddr_in6 *dest_addr, uint32_t 
 void handle_code5_join(int tcp_fd, PeerList *plist, Peer *new_peer);
 void handle_code7_finalize(int tcp_fd, Peer *peer);
 
+// Prototypes pour le départ volontaire
+void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
+void send_code13_quit(int sockfd, struct sockaddr_in6 *mcast_addr);
+
 // --- Définition des tailles maximales (adaptées à la spécification)
 #define MAX_MESS_SIZE 256
 #define MAX_SIGNATURES 8

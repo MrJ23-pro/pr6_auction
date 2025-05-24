@@ -17,7 +17,31 @@
 #include "retry.h"
 #include <stdarg.h>  // pour vfprintf
 #include "log.h"
+#include <signal.h>
 
+// Variables globales pour le gestionnaire de signal
+static int udp_socket_global = -1;
+static uint32_t mon_id_global = 0;
+static bool join_effectue_global = false;
+
+// Gestionnaire de signal pour Ctrl+C
+void handle_sigint(int sig) {
+    if (sig == SIGINT && join_effectue_global && udp_socket_global >= 0) {
+        printf("\n[INFO] Interruption détectée (Ctrl+C), envoi du message de départ...\n");
+        
+        // Préparer l'adresse multicast
+        struct sockaddr_in6 mcast_addr = {0};
+        mcast_addr.sin6_family = AF_INET6;
+        mcast_addr.sin6_port = htons(MCAST_PORT);
+        inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+        
+        // Utiliser la fonction dédiée pour envoyer le message de départ
+        send_code13_quit(udp_socket_global, &mcast_addr);
+    }
+    
+    // Terminer le programme
+    exit(0);
+}
 
 int mode_verbeux = 0;
 FILE *log_fp = NULL;
@@ -42,6 +66,13 @@ int main(int argc, char *argv[]) {
     printf("[INFO] ID généré pour ce terminal : %u\n", mon_id);
     // L'utilisateur doit explicitement faire JOIN pour rejoindre le système
     join_effectue = false;
+    
+    // Initialiser les variables globales pour le gestionnaire de signal
+    mon_id_global = mon_id;
+    join_effectue_global = false;
+    
+    // Configurer le gestionnaire de signal pour Ctrl+C
+    signal(SIGINT, handle_sigint);
     // Vérifie si --verbose est activé
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
@@ -63,6 +94,9 @@ int main(int argc, char *argv[]) {
 
     int udp_sock = socket(AF_INET6, SOCK_DGRAM, 0);
     if (udp_sock < 0) { log_error("[ERREUR] Échec création socket UDP\n"); return 1; }
+    
+    // Mettre à jour la variable globale pour le gestionnaire de signal
+    udp_socket_global = udp_sock;
 
     // Réutilisation d'adresse
     int reuse = 1;
@@ -395,6 +429,9 @@ if (!log_fp || !err_fp) {
                             break;
                         }
                     }
+                } else if (buf[0] == 13 && n >= 3) {
+                    // CODE 13 reçu : départ volontaire d'un pair
+                    handle_code13(buf, n, &src, &peerlist);
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
@@ -452,6 +489,7 @@ if (FD_ISSET(0, &readfds)) {
         
         // Marquer que JOIN a été effectué
         join_effectue = true;
+        join_effectue_global = true; // Mettre à jour la variable globale pour le gestionnaire de signal
 
     } else if (strncmp(cmd_upper, "START", 5) == 0) {
         // Vérifier si JOIN a été effectué
@@ -571,6 +609,17 @@ if (FD_ISSET(0, &readfds)) {
         }
 
     } else if (strncmp(cmd_upper, "QUIT", 4) == 0) {
+        // Envoyer un message CODE 13 pour informer les autres pairs que nous quittons volontairement
+        if (join_effectue) {
+            // Préparer l'adresse multicast
+            struct sockaddr_in6 mcast_addr = {0};
+            mcast_addr.sin6_family = AF_INET6;
+            mcast_addr.sin6_port = htons(MCAST_PORT);
+            inet_pton(AF_INET6, MCAST_ADDR, &mcast_addr.sin6_addr);
+            
+            // Utiliser la fonction dédiée pour envoyer le message de départ
+            send_code13_quit(udp_sock, &mcast_addr);
+        }
         break;
 
     } else {
