@@ -18,11 +18,50 @@ void peer_send_ping(int udp_sock, Peer *p) {
 // Marque un pair comme inactif
 void peer_mark_inactive(Peer *p) {
     p->actif = 0;
+    printf("[INFO] Pair ID=%u a quitté le système (inactif)\n", p->id);
     verbose_printf("[PEER] Pair ID=%u marqué comme inactif\n", p->id);
 }
+
+// Vérifie si un pair est actif en fonction de son dernier temps d'activité
 int peer_is_active(Peer *p) {
     time_t now = time(NULL);
     return (now - p->last_seen) <= TIMEOUT;
+}
+
+// Supprime les pairs inactifs de la liste
+// Retourne le nombre de pairs supprimés
+int peerlist_remove_inactive(PeerList *plist) {
+    int removed = 0;
+    int i = 0;
+    
+    while (i < plist->count) {
+        // Ne pas supprimer notre propre ID
+        if (plist->peers[i].id == mon_id) {
+            i++;
+            continue;
+        }
+        
+        // Si le pair est inactif, le supprimer de la liste
+        if (!plist->peers[i].actif) {
+            // Afficher un message indiquant que le pair a été supprimé
+            verbose_printf("[PEERLIST] Pair ID=%u supprimé de la liste\n", plist->peers[i].id);
+            
+            // Décaler tous les éléments suivants vers la gauche
+            for (int j = i; j < plist->count - 1; j++) {
+                plist->peers[j] = plist->peers[j + 1];
+            }
+            
+            // Décrémenter le compteur de pairs
+            plist->count--;
+            removed++;
+            
+            // Ne pas incrémenter i car nous avons décalé les éléments
+        } else {
+            i++;
+        }
+    }
+    
+    return removed;
 }
 // Variable externe déclarée dans main.c
 extern uint32_t mon_id;
