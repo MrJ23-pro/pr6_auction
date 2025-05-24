@@ -60,6 +60,13 @@ void* inactive_peers_thread(void* arg) {
             }
         }
         
+        // Supprimer réellement les pairs inactifs après les avoir traités
+        extern void peerlist_actually_remove_inactive(PeerList *plist, uint16_t mon_id);
+        if (inactive_count > 0) {
+            peerlist_actually_remove_inactive(peerlist_global, mon_id_global);
+            verbose_printf("[INFO] Pairs inactifs supprimés de la liste\n");
+        }
+        
         // Déverrouiller le mutex après avoir accédé à la liste des pairs
         pthread_mutex_unlock(&peerlist_mutex);
         
