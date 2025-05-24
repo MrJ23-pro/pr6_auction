@@ -63,8 +63,9 @@ int peerlist_remove_inactive(PeerList *plist) {
     
     return removed;
 }
-// Variable externe déclarée dans main.c
+// Variables externes déclarées dans main.c
 extern uint32_t mon_id;
+extern int mode_verbeux;
 
 // Boucle utilitaire pour pinger tous les pairs actifs
 void peer_ping_all(int udp_sock, PeerList *plist) {
