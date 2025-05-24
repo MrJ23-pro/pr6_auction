@@ -362,17 +362,40 @@ void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *sr
 }
 
 // CODE 13 : Envoi d'un message de départ volontaire
-void send_code13_quit(int sockfd, struct sockaddr_in6 *mcast_addr) {
+void send_code13_quit(int sockfd, struct sockaddr_in6 *mcast_addr, PeerList *peerlist) {
     // Préparer le message CODE 13 (départ volontaire)
     unsigned char quit_msg[3];
     quit_msg[0] = 13; // CODE 13
     uint16_t id_net = htons((uint16_t)mon_id); // Convertir mon_id (uint32_t) en uint16_t
     memcpy(quit_msg + 1, &id_net, 2);
     
-    // Envoyer le message en multicast
+    // Envoyer le message en multicast (pour compatibilité)
     ssize_t sent = sendto(sockfd, quit_msg, 3, 0, (struct sockaddr*)mcast_addr, sizeof(*mcast_addr));
     if (sent != 3) {
-        verbose_printf("[ERREUR] Envoi du message CODE 13 échoué: %s\n", strerror(errno));
+        verbose_printf("[ERREUR] Envoi du message CODE 13 en multicast échoué: %s\n", strerror(errno));
+    }
+    
+    // Envoyer aussi le message directement à chaque pair connu
+    int direct_sent = 0;
+    
+    // Si peerlist est disponible, envoyer directement à chaque pair
+    if (peerlist != NULL) {
+        for (int i = 0; i < peerlist->count; i++) {
+            if (peerlist->peers[i].actif && peerlist->peers[i].id != mon_id) {
+                sent = sendto(sockfd, quit_msg, 3, 0, (struct sockaddr*)&peerlist->peers[i].addr, sizeof(peerlist->peers[i].addr));
+                if (sent != 3) {
+                    verbose_printf("[ERREUR] Envoi du message CODE 13 au pair %u échoué: %s\n", 
+                                peerlist->peers[i].id, strerror(errno));
+                } else {
+                    verbose_printf("[INFO] Message de départ envoyé directement au pair %u\n", peerlist->peers[i].id);
+                    direct_sent++;
+                }
+            }
+        }
+    }
+    
+    if (peerlist != NULL) {
+        printf("[INFO] Message de départ envoyé aux autres pairs (%d envois directs)\n", direct_sent);
     } else {
         printf("[INFO] Message de départ envoyé aux autres pairs\n");
     }

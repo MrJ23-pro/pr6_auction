@@ -37,7 +37,9 @@ void handle_sigint(int sig) {
         inet_pton(AF_INET6, MULTICAST_GROUP, &mcast_addr.sin6_addr);
         
         // Utiliser la fonction dédiée pour envoyer le message de départ
-        send_code13_quit(udp_socket_global, &mcast_addr);
+        // Note: Nous n'avons pas accès à peerlist ici, donc nous passons NULL
+        // La fonction send_code13_quit vérifiera si peerlist est NULL et n'enverra que le multicast dans ce cas
+        send_code13_quit(udp_socket_global, &mcast_addr, NULL);
     }
     
     // Terminer le programme
@@ -619,7 +621,7 @@ if (FD_ISSET(0, &readfds)) {
             inet_pton(AF_INET6, MULTICAST_GROUP, &mcast_addr.sin6_addr);
             
             // Utiliser la fonction dédiée pour envoyer le message de départ
-            send_code13_quit(udp_sock, &mcast_addr);
+            send_code13_quit(udp_sock, &mcast_addr, &peerlist);
         }
         break;
 
