@@ -14,6 +14,10 @@
 #include <string.h>  // pour strerror()
 #include <errno.h>
 
+// Définition des constantes pour le multicast (identiques à celles dans auction.c)
+#define ENCHERES_PORT 12345     // Port pour les messages de vente
+#define ENCHERES_IPV6 "ff02::1234:5678"  // Adresse multicast IPv6 pour les enchères
+
 extern int mon_tcp_port; // Port TCP local du serveur
 extern uint32_t mon_id;       // ID du pair
 extern int mode_verbeux;
@@ -394,11 +398,178 @@ void send_code13_quit(int sockfd, struct sockaddr_in6 *mcast_addr, PeerList *pee
         }
     }
     
-    if (peerlist != NULL) {
-        printf("[INFO] Message de départ envoyé aux autres pairs (%d envois directs)\n", direct_sent);
+    if (direct_sent > 0) {
+        verbose_printf("[INFO] Message de départ envoyé aux autres pairs (%d envoi%s direct%s)\n", 
+                     direct_sent, direct_sent > 1 ? "s" : "", direct_sent > 1 ? "s" : "");
     } else {
-        printf("[INFO] Message de départ envoyé aux autres pairs\n");
+        verbose_printf("[INFO] Message de départ envoyé aux autres pairs\n");
     }
+}
+
+// CODE 17 : Annulation d'une demande de validation en cas de conflit
+void handle_code17(const unsigned char *buf, size_t len, struct sockaddr_in6 *src) {
+    (void)src; // Éviter l'avertissement de paramètre non utilisé
+    if (len < 7) { // 1 byte code + 2 bytes ID pair + 4 bytes numéro vente
+        verbose_printf("[ERREUR] Message CODE 17 trop court\n");
+        return;
+    }
+    
+    uint16_t id_pair;
+    uint32_t numv;
+    memcpy(&id_pair, buf + 1, 2);
+    memcpy(&numv, buf + 3, 4);
+    id_pair = ntohs(id_pair);
+    numv = ntohl(numv);
+    
+    verbose_printf("[RECU] Annulation de la demande de validation du pair ID=%u pour NUMV=%u\n", 
+                 id_pair, numv);
+    
+    // Implémenter la logique pour annuler la demande de validation
+    // Cette fonction devrait être appelée lorsqu'un pair avec un ID plus petit a déjà lancé un processus de consensus
+}
+
+void send_code17(int sockfd, uint32_t numv, PeerList *peerlist) {
+    (void)peerlist; // Éviter l'avertissement de paramètre non utilisé
+    unsigned char msg[7];
+    msg[0] = 17; // CODE 17
+    uint16_t id_net = htons((uint16_t)mon_id);
+    uint32_t numv_net = htonl(numv);
+    memcpy(msg + 1, &id_net, 2);
+    memcpy(msg + 3, &numv_net, 4);
+    
+    // Préparer l'adresse multicast
+    struct sockaddr_in6 mcast_addr = {0};
+    mcast_addr.sin6_family = AF_INET6;
+    mcast_addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &mcast_addr.sin6_addr);
+    
+    // Envoyer le message en multicast
+    ssize_t sent = sendto(sockfd, msg, sizeof(msg), 0, (struct sockaddr*)&mcast_addr, sizeof(mcast_addr));
+    if (sent != sizeof(msg)) {
+        verbose_printf("[ERREUR] Envoi du message CODE 17 en multicast échoué: %s\n", strerror(errno));
+    }
+    
+    verbose_printf("[INFO] Annulation de ma demande de validation pour NUMV=%u envoyée\n", numv);
+}
+
+// CODE 18 : Notification de la disparition d'un pair non superviseur
+void handle_code18(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
+    (void)src; // Éviter l'avertissement de paramètre non utilisé
+    if (len < 3) { // 1 byte code + 2 bytes ID pair disparu
+        verbose_printf("[ERREUR] Message CODE 18 trop court\n");
+        return;
+    }
+    
+    uint16_t id_disparu;
+    memcpy(&id_disparu, buf + 1, 2);
+    id_disparu = ntohs(id_disparu);
+    
+    verbose_printf("[RECU] Notification de la disparition du pair ID=%u\n", id_disparu);
+    
+    // Vérifier si nous avons ce pair dans notre liste
+    for (int i = 0; i < peerlist->count; ++i) {
+        if (peerlist->peers[i].id == id_disparu) {
+            peer_mark_inactive(&peerlist->peers[i]);
+            verbose_printf("[INFO] Pair ID=%u marqué comme inactif\n", id_disparu);
+            break;
+        }
+    }
+}
+
+void send_code18(int sockfd, uint16_t id_disparu, PeerList *peerlist) {
+    (void)peerlist; // Éviter l'avertissement de paramètre non utilisé
+    unsigned char msg[3];
+    msg[0] = 18; // CODE 18
+    uint16_t id_net = htons(id_disparu);
+    memcpy(msg + 1, &id_net, 2);
+    
+    // Préparer l'adresse multicast
+    struct sockaddr_in6 mcast_addr = {0};
+    mcast_addr.sin6_family = AF_INET6;
+    mcast_addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &mcast_addr.sin6_addr);
+    
+    // Envoyer le message en multicast
+    ssize_t sent = sendto(sockfd, msg, sizeof(msg), 0, (struct sockaddr*)&mcast_addr, sizeof(mcast_addr));
+    if (sent != sizeof(msg)) {
+        verbose_printf("[ERREUR] Envoi du message CODE 18 en multicast échoué: %s\n", strerror(errno));
+    }
+    
+    verbose_printf("[INFO] Notification de la disparition du pair ID=%u envoyée\n", id_disparu);
+}
+
+// CODE 16 : Annulation de transaction suite à la disparition d'un superviseur
+void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {
+    (void)src; // Éviter l'avertissement de paramètre non utilisé
+    if (len < 7) { // 1 byte code + 2 bytes ID pair disparu + 4 bytes numéro vente
+        verbose_printf("[ERREUR] Message CODE 16 trop court\n");
+        return;
+    }
+    
+    uint16_t id_disparu;
+    uint32_t numv;
+    memcpy(&id_disparu, buf + 1, 2);
+    memcpy(&numv, buf + 3, 4);
+    id_disparu = ntohs(id_disparu);
+    numv = ntohl(numv);
+    
+    verbose_printf("[RECU] Annulation de transaction NUMV=%u suite à la disparition du superviseur ID=%u\n", 
+                 numv, id_disparu);
+    
+    // Vérifier si nous avons cette vente active
+    // Note: La fonction pour annuler la vente devrait être appelée ici
+    // auction_cancel(numv);
+    
+    // Vérifier si nous avons ce pair dans notre liste
+    for (int i = 0; i < peerlist->count; ++i) {
+        if (peerlist->peers[i].id == id_disparu) {
+            peer_mark_inactive(&peerlist->peers[i]);
+            verbose_printf("[INFO] Pair ID=%u marqué comme inactif (superviseur disparu)\n", id_disparu);
+            break;
+        }
+    }
+}
+
+void send_code16(int sockfd, uint16_t id_disparu, uint32_t numv, PeerList *peerlist) {
+    unsigned char msg[7];
+    msg[0] = 16; // CODE 16
+    uint16_t id_net = htons(id_disparu);
+    uint32_t numv_net = htonl(numv);
+    memcpy(msg + 1, &id_net, 2);
+    memcpy(msg + 3, &numv_net, 4);
+    
+    // Préparer l'adresse multicast
+    struct sockaddr_in6 mcast_addr = {0};
+    mcast_addr.sin6_family = AF_INET6;
+    mcast_addr.sin6_port = htons(ENCHERES_PORT);
+    inet_pton(AF_INET6, ENCHERES_IPV6, &mcast_addr.sin6_addr);
+    
+    // Envoyer le message en multicast
+    ssize_t sent = sendto(sockfd, msg, sizeof(msg), 0, (struct sockaddr*)&mcast_addr, sizeof(mcast_addr));
+    if (sent != sizeof(msg)) {
+        verbose_printf("[ERREUR] Envoi du message CODE 16 en multicast échoué: %s\n", strerror(errno));
+    }
+    
+    // Envoyer aussi le message directement à chaque pair connu
+    int direct_sent = 0;
+    
+    // Si peerlist est disponible, envoyer directement à chaque pair
+    if (peerlist != NULL) {
+        for (int i = 0; i < peerlist->count; i++) {
+            if (peerlist->peers[i].actif && peerlist->peers[i].id != mon_id) {
+                sent = sendto(sockfd, msg, sizeof(msg), 0, (struct sockaddr*)&peerlist->peers[i].addr, sizeof(peerlist->peers[i].addr));
+                if (sent != sizeof(msg)) {
+                    verbose_printf("[ERREUR] Envoi du message CODE 16 au pair %u échoué: %s\n", 
+                                peerlist->peers[i].id, strerror(errno));
+                } else {
+                    direct_sent++;
+                }
+            }
+        }
+    }
+    
+    verbose_printf("[INFO] Annulation de transaction NUMV=%u suite à la disparition du superviseur ID=%u envoyée\n", 
+                 numv, id_disparu);
 }
 
 void handle_code20(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist) {

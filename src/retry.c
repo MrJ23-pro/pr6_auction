@@ -40,6 +40,28 @@ void retry_ack(int code, struct sockaddr_in6 *addr) {
 // À appeler périodiquement pour relancer si besoin
 void retry_tick(int udp_sock) {
     time_t now = time(NULL);
+    static time_t last_debug = 0;
+    
+    // Afficher un message de débogage toutes les 5 secondes
+    if (mode_verbeux && now - last_debug >= 5) {
+        verbose_printf("[DEBUG] retry_tick appelé à %ld\n", now);
+        
+        // Afficher les requêtes actives
+        int active_count = 0;
+        for (int j = 0; j < MAX_PENDING_REQ; ++j) {
+            if (pending[j].active) {
+                active_count++;
+                verbose_printf("[DEBUG] Requête active: code=%d, retry_count=%d, last_sent=%ld\n", 
+                              pending[j].code, pending[j].retry_count, pending[j].last_sent);
+            }
+        }
+        if (active_count == 0) {
+            verbose_printf("[DEBUG] Aucune requête active\n");
+        }
+        
+        last_debug = now;
+    }
+    
     for (int i = 0; i < MAX_PENDING_REQ; ++i) {
         if (!pending[i].active) continue;
         if (now - pending[i].last_sent >= RETRY_TIMEOUT && pending[i].retry_count < MAX_RETRY) {

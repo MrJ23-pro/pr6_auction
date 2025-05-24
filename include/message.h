@@ -40,6 +40,19 @@ void handle_code7_finalize(int tcp_fd, Peer *peer);
 void handle_code13(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
 void send_code13_quit(int sockfd, struct sockaddr_in6 *mcast_addr, PeerList *peerlist);
 
+// Prototypes pour la gestion des pairs ne répondant plus
+// CODE 16 : Annulation de transaction suite à la disparition d'un superviseur
+void handle_code16(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
+void send_code16(int sockfd, uint16_t id_disparu, uint32_t numv, PeerList *peerlist);
+
+// CODE 17 : Annulation d'une demande de validation en cas de conflit
+void handle_code17(const unsigned char *buf, size_t len, struct sockaddr_in6 *src);
+void send_code17(int sockfd, uint32_t numv, PeerList *peerlist);
+
+// CODE 18 : Notification de la disparition d'un pair non superviseur
+void handle_code18(const unsigned char *buf, size_t len, struct sockaddr_in6 *src, PeerList *peerlist);
+void send_code18(int sockfd, uint16_t id_disparu, PeerList *peerlist);
+
 // --- Définition des tailles maximales (adaptées à la spécification)
 #define MAX_MESS_SIZE 256
 #define MAX_SIGNATURES 8

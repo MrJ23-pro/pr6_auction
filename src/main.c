@@ -251,11 +251,31 @@ if (!log_fp || !err_fp) {
                     // Marquer le pair comme inactif
                     peer_mark_inactive(&peerlist.peers[i]);
                     
-                    // Envoyer un message CODE 18 pour informer les autres pairs
-                    uint8_t msg[1] = {18};
-                    sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&peerlist.peers[i].addr, sizeof(peerlist.peers[i].addr));
+                    // Vérifier si ce pair est un superviseur d'une vente active
+                    bool est_superviseur = false;
+                    uint32_t vente_supervisee = 0;
                     
-                    verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+                    // Parcourir les ventes actives pour vérifier si ce pair est un superviseur
+                    for (int j = 0; j < nb_ventes_actives; ++j) {
+                        if (ventes_actives[j].active && ventes_actives[j].id_superviseur == peerlist.peers[i].id) {
+                            est_superviseur = true;
+                            vente_supervisee = ventes_actives[j].numero_vente;
+                            // Marquer la vente comme inactive
+                            ventes_actives[j].active = false;
+                            break;
+                        }
+                    }
+                    
+                    if (est_superviseur) {
+                        // Si c'est un superviseur, envoyer un CODE 16 (annulation de transaction)
+                        send_code16(udp_sock, peerlist.peers[i].id, vente_supervisee, &peerlist);
+                        verbose_printf("[PROTO] Superviseur %u inactif, vente %u annulée, CODE 16 envoyé\n", 
+                                    peerlist.peers[i].id, vente_supervisee);
+                    } else {
+                        // Sinon, envoyer un CODE 18 (notification de pair inactif)
+                        send_code18(udp_sock, peerlist.peers[i].id, &peerlist);
+                        verbose_printf("[PROTO] Pair %u inactif, CODE 18 envoyé\n", peerlist.peers[i].id);
+                    }
                 }
             }
         }
@@ -441,6 +461,15 @@ if (!log_fp || !err_fp) {
                 } else if (buf[0] == 13 && n >= 3) {
                     // CODE 13 reçu : départ volontaire d'un pair
                     handle_code13(buf, n, &src, &peerlist);
+                } else if (buf[0] == 16 && n >= 7) {
+                    // CODE 16 reçu : annulation de transaction suite à la disparition d'un superviseur
+                    handle_code16(buf, n, &src, &peerlist);
+                } else if (buf[0] == 17 && n >= 7) {
+                    // CODE 17 reçu : annulation d'une demande de validation en cas de conflit
+                    handle_code17(buf, n, &src);
+                } else if (buf[0] == 18 && n >= 3) {
+                    // CODE 18 reçu : notification de la disparition d'un pair non superviseur
+                    handle_code18(buf, n, &src, &peerlist);
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
