@@ -12,7 +12,7 @@ void peer_send_ping(int udp_sock, Peer *p) {
     uint8_t msg[1] = {16};
     sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
     p->last_ping = time(NULL);
-    verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
+    // verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
 }
 
 // Marque un pair comme inactif
@@ -20,7 +20,10 @@ void peer_mark_inactive(Peer *p) {
     p->actif = 0;
     verbose_printf("[PEER] Pair ID=%u marqué comme inactif\n", p->id);
 }
-
+int peer_is_active(Peer *p) {
+    time_t now = time(NULL);
+    return (now - p->last_seen) <= TIMEOUT;
+}
 // Variable externe déclarée dans main.c
 extern uint32_t mon_id;
 
@@ -41,7 +44,7 @@ void peer_ping_all(int udp_sock, PeerList *plist) {
             if (plist->peers[i].last_ping == 0 || (now - plist->peers[i].last_ping) > 5) {
                 peer_send_ping(udp_sock, &plist->peers[i]);
                 plist->peers[i].last_ping = now;
-                verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
+                // verbose_printf("[PING ALL] Ping pair ID=%u\n", plist->peers[i].id);
             }
         }
     }

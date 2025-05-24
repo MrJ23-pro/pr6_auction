@@ -102,7 +102,7 @@ mreq.ipv6mr_interface = iface;
         log_error("[ERREUR] setsockopt(IPV6_JOIN_GROUP) échoué\n"); close(udp_sock); return 1;
     }
 
-    log_info("Prêt. Commandes : JOIN , START <prix>, BID <numv> <prix>, QUIT\n");
+    printf("Prêt. Commandes : JOIN , START <article> <prix>, BID <numv> <prix>, QUIT\n");
     fflush(log_fp);
 
     fd_set readfds;
@@ -112,7 +112,7 @@ mreq.ipv6mr_interface = iface;
     time_t last_ping = time(NULL);
     retry_init();
     #define TIMEOUT 15     // Délai avant de marquer un pair comme inactif (réduit à 15 secondes)
-    #define PING_INTERVAL 5   // Fréquence des pings (toutes les 5 secondes)
+    #define PING_INTERVAL 10   // Fréquence des pings (toutes les 10 secondes)
 
     // Création du serveur TLS au lieu de TCP
     SSL_CTX *server_ctx = NULL;
@@ -168,15 +168,34 @@ if (!log_fp || !err_fp) {
                     active_peers_before++;
                 }
             }
+           
             
             // Envoyer les pings
             peer_ping_all(udp_sock, &peerlist);
             last_ping = now;
             
+            
             // Afficher un message résumé des pings
             if (active_peers_before > 0) {
-                printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
+                verbose_printf("[PING] Envoi de pings à %d pairs actifs\n", active_peers_before);
             }
+            //  for (int i = 0; i < peerlist.count; i++) {
+            //      if (peerlist.peers[i].actif/* && !peer_is_active(&peerlist.peers[i])*/) {
+            //         peerlist.peers[i].actif = 0; // Marquer le pair comme inactif
+            //         active_peers_before--; // Décrémenter le compteur
+            //         verbose_printf("[INFO] Pair %d est devenu inactif\n", peerlist.peers[i].id);
+            //     }
+            //  }
+              for (int i = 0; i < peerlist.count; ++i) {
+        if (peerlist.peers[i].actif && !peer_is_active(&peerlist.peers[i])) {
+            peerlist.peers[i].actif = 0; // Marquer le pair comme inactif
+            active_peers_before--; // Décrémenter le compteur
+            verbose_printf("[INFO] Pair %d est devenu inactif\n", peerlist.peers[i].id);
+        }
+    }
+        
+            
+            
         }
         for (int i = 0; i < peerlist.count; ++i) {
             // Ne pas vérifier l'inactivité pour soi-même

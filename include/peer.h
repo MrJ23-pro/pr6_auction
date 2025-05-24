@@ -6,6 +6,7 @@
 
 #define MAX_PEERS 8
 #define PUBKEY_SIZE 64  // Taille pour la clé publique
+#define TIMEOUT 10
 
 // Structure représentant un pair
 typedef struct {
