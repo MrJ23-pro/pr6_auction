@@ -255,13 +255,21 @@ if (!log_fp || !err_fp) {
                     bool est_superviseur = false;
                     uint32_t vente_supervisee = 0;
                     
+                    printf("[DEBUG] Vérification si le pair inactif ID=%u est superviseur d'une vente\n", peerlist.peers[i].id);
+                    printf("[DEBUG] Nombre de ventes actives: %d\n", nb_ventes_actives);
+                    
                     // Parcourir les ventes actives pour vérifier si ce pair est un superviseur
                     for (int j = 0; j < nb_ventes_actives; ++j) {
+                        printf("[DEBUG] Vente %d: NUMV=%u, SUP=%u, active=%d\n", 
+                               j, ventes_actives[j].numero_vente, ventes_actives[j].id_superviseur, ventes_actives[j].active);
+                        
                         if (ventes_actives[j].active && ventes_actives[j].id_superviseur == peerlist.peers[i].id) {
                             est_superviseur = true;
                             vente_supervisee = ventes_actives[j].numero_vente;
                             // Marquer la vente comme inactive
                             ventes_actives[j].active = false;
+                            printf("[DEBUG] Pair ID=%u est superviseur de la vente NUMV=%u, vente marquée comme inactive\n", 
+                                   peerlist.peers[i].id, vente_supervisee);
                             break;
                         }
                     }
