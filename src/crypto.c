@@ -15,6 +15,7 @@
 
 void generate_ed25519_keypair();
 
+// Fonction pour signer un message
 int sign_message(const unsigned char *msg, size_t msg_len, unsigned char *sig, size_t *sig_len) {
     // Afficher un message indiquant qu'un message est en cours de signature
     printf("[SIGNEE] Signature d'un message en cours...\n");
@@ -58,6 +59,7 @@ int sign_message(const unsigned char *msg, size_t msg_len, unsigned char *sig, s
     return ret;
 }
 
+// Fonction pour verifier une signature
 int verify_message(const unsigned char *msg, size_t msg_len, const unsigned char *sig, size_t sig_len, const unsigned char *pubkey, size_t pubkey_len) {
     // Afficher un message indiquant qu'une vérification est en cours
     printf("[VERIF] Vérification d'une signature en cours...\n");
@@ -96,6 +98,7 @@ int verify_message(const unsigned char *msg, size_t msg_len, const unsigned char
     return ret;
 }
 
+// Fonction pour générer une clé ED25519
 void generate_ed25519_keypair() {
     EVP_PKEY_CTX *pctx = EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, NULL);
     if (!pctx) {

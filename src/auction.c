@@ -3,6 +3,8 @@ void liberer_superviseur(uint16_t id);
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/select.h>
+#include "network.h"
 #include <arpa/inet.h>
 #include <unistd.h>
 #include <time.h>
@@ -60,7 +62,6 @@ int nb_ventes_actives = 0;
 // ================== GESTION DES SUPERVISEURS ==================
 
 // ================== GESTION FIN DE VENTE (CODE 11/12) ==================
-#include <sys/select.h>
 
 #define T3_TIMEOUT 30 // Par défaut, t3=30s
 
@@ -361,7 +362,7 @@ for (int i = 0; i < nb_superviseurs; ++i) {
     }
 }
 
-    // 🔍 Recherche d'un superviseur libre
+
     int idx = trouver_superviseur_libre();
     if (idx == -1) {
         if (mode_verbeux)
@@ -372,13 +373,13 @@ for (int i = 0; i < nb_superviseurs; ++i) {
     id_superviseur = superviseurs[idx].id;
     superviseurs[idx].occupe = true;
 
-    // 🔢 Génère un numéro unique pour la vente
+
     compteur_ventes++;
     uint32_t numv = ((uint32_t)id_superviseur << 16) | (compteur_ventes & 0xFFFF);
     superviseurs[idx].numv_actif = numv;
     superviseurs[idx].dernier_numv = numv;
 
-    // 🏗️ Initialise la structure Auction
+
     auction->numero_vente = numv;
     auction->id_superviseur = id_superviseur;
     auction->prix_initial = prix_initial;
@@ -399,7 +400,7 @@ for (int i = 0; i < nb_superviseurs; ++i) {
 
 verbose_printf("[DEBUG] Nouvelle vente démarrée NUMV=%u\n", numv);
 
-    // 📡 Prépare le message CODE 8 à envoyer
+
     unsigned char msg[1+2+4+4];
     msg[0] = 8;
     write_uint16_be(id_superviseur, msg+1);
@@ -482,7 +483,7 @@ uint32_t broadcast_auction_start(int udp_sock, uint16_t id_superviseur, uint32_t
 }
 
 // Diffuse une enchère (CODE 9) sur le réseau
-#include "network.h"
+
 void broadcast_bid(int udp_sock, uint16_t id_encherisseur, uint32_t numv, uint32_t prix)
 {
     unsigned char msg[1 + 2 + 4 + 4];
