@@ -430,7 +430,7 @@ if (!log_fp || !err_fp) {
                             break;
                         }
                     }
-                } else if (buf[0] == 13 && n >= 3) {
+                } else if (buf[0] == 13 && n >= 5) {
                     // CODE 13 reçu : départ volontaire d'un pair
                     handle_code13(buf, n, &src, &peerlist);
                 } else {
