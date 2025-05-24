@@ -1,7 +1,7 @@
 # Compilation
 CC = gcc
-CFLAGS = -Wall -Wextra -std=c99 -Iinclude
-LDFLAGS = -lssl -lcrypto
+CFLAGS = -Wall -Wextra -std=c99 -Iinclude -I/opt/homebrew/opt/openssl@3/include
+LDFLAGS = -L/opt/homebrew/opt/openssl@3/lib -lssl -lcrypto
 
 # Sources principales
 SRC = src/peer.c src/message.c src/auction.c src/network.c \

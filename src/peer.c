@@ -7,6 +7,10 @@
 #include <sys/socket.h>
 #include "../include/log.h"
 
+// Variables externes déclarées dans main.c
+extern uint32_t mon_id;
+extern int mode_verbeux;
+
 // Envoie un PING (CODE 16) à un pair
 void peer_send_ping(int udp_sock, Peer *p) {
     uint8_t msg[1] = {16};
@@ -30,7 +34,7 @@ int peer_is_active(Peer *p) {
 
 // Supprime les pairs inactifs de la liste
 // Retourne le nombre de pairs supprimés
-int peerlist_remove_inactive(PeerList *plist) {
+int peerlist_remove_inactive(PeerList *plist,uint32_t mon_id) {
     int removed = 0;
     int i = 0;
     
@@ -63,9 +67,6 @@ int peerlist_remove_inactive(PeerList *plist) {
     
     return removed;
 }
-// Variables externes déclarées dans main.c
-extern uint32_t mon_id;
-extern int mode_verbeux;
 
 // Boucle utilitaire pour pinger tous les pairs actifs
 void peer_ping_all(int udp_sock, PeerList *plist) {

@@ -34,7 +34,7 @@ void handle_sigint(int sig) {
         struct sockaddr_in6 mcast_addr = {0};
         mcast_addr.sin6_family = AF_INET6;
         mcast_addr.sin6_port = htons(MULTICAST_PORT);
-        inet_pton(AF_INET6, MULTICAST_ADDR, &mcast_addr.sin6_addr);
+        inet_pton(AF_INET6, MULTICAST_GROUP, &mcast_addr.sin6_addr);
         
         // Utiliser la fonction dédiée pour envoyer le message de départ
         send_code13_quit(udp_socket_global, &mcast_addr);
@@ -257,13 +257,13 @@ if (!log_fp || !err_fp) {
         }
         
         // Supprimer les pairs inactifs de la liste
-        int removed = peerlist_remove_inactive(&peerlist);
+        int removed = peerlist_remove_inactive(&peerlist,mon_id);
         if (removed > 0) {
             verbose_printf("[PEERLIST] %d pairs inactifs supprimés de la liste\n", removed);
         }
         // Tick relance UDP CODE 4/7
         retry_tick(udp_sock);
-       // ✅ Tick pour vérifier les ventes à clôturer
+    
         superviseur_check_fin_vente();
 
         // Réception message réseau
@@ -616,7 +616,7 @@ if (FD_ISSET(0, &readfds)) {
             struct sockaddr_in6 mcast_addr = {0};
             mcast_addr.sin6_family = AF_INET6;
             mcast_addr.sin6_port = htons(MULTICAST_PORT);
-            inet_pton(AF_INET6, MULTICAST_ADDR, &mcast_addr.sin6_addr);
+            inet_pton(AF_INET6, MULTICAST_GROUP, &mcast_addr.sin6_addr);
             
             // Utiliser la fonction dédiée pour envoyer le message de départ
             send_code13_quit(udp_sock, &mcast_addr);
