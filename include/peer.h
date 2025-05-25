@@ -7,7 +7,7 @@
 
 #define MAX_PEERS 8
 #define PUBKEY_SIZE 64  // Taille pour la clé publique
-#define TIMEOUT 30  // Délai avant de marquer un pair comme inactif (augmenté à 30 secondes pour les tests)
+#define TIMEOUT 80  // Délai avant de marquer un pair comme inactif (augmenté à 30 secondes pour les tests)
 
 // Structure représentant un pair
 typedef struct {

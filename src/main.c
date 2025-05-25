@@ -37,7 +37,7 @@ void* inactive_peers_thread(void* arg) {
     
     while (1) {
         // Attendre 5 secondes entre chaque vérification
-        sleep(5);
+        sleep(10);
         
         if (!join_effectue_global) {
             continue; // Ne rien faire si JOIN n'a pas été effectué
@@ -52,7 +52,7 @@ void* inactive_peers_thread(void* arg) {
         // Vérifier chaque pair pour détecter l'inactivité
         for (int i = 0; i < peerlist_global->count; ++i) {
             if (peerlist_global->peers[i].actif && 
-                (now - peerlist_global->peers[i].last_seen) > TIMEOUT) {
+                (now - peerlist_global->peers[i].last_seen) > 90) {
                 
                 // Marquer le pair comme inactif
                 peer_mark_inactive(&peerlist_global->peers[i], peerlist_global);
@@ -134,6 +134,36 @@ int mon_tcp_port = 0; // Port d'écoute TCP local (sera rempli dynamiquement)
 // Variable pour suivre si JOIN a été effectué
 bool join_effectue = false;
 
+// Fonction pour envoyer un ping à tous les pairs après chaque commande locale
+void refresh_activity() {
+    // Ne rien faire si JOIN n'a pas été effectué
+    if (!join_effectue_global) {
+        return;
+    }
+    
+    // Mettre à jour notre propre timestamp d'activité
+    time_t now = time(NULL);
+    
+    // Verrouiller le mutex avant d'accéder à la liste des pairs
+    pthread_mutex_lock(&peerlist_mutex);
+    
+    // Mettre à jour notre propre timestamp d'activité dans la liste des pairs
+    for (int i = 0; i < peerlist_global->count; ++i) {
+        if (peerlist_global->peers[i].id == mon_id) {
+            peerlist_global->peers[i].last_seen = now;
+            break;
+        }
+    }
+    
+    // Déverrouiller le mutex après avoir accédé à la liste des pairs
+    pthread_mutex_unlock(&peerlist_mutex);
+    
+    // Envoyer un ping à tous les pairs pour signaler notre activité
+    if (mode_verbeux) {
+        verbose_printf("[INFO] Rafraîchissement de l'activité après commande locale\n");
+    }
+    peer_ping_all(udp_socket_global, peerlist_global);
+}
 int main(int argc, char *argv[]) {
     printf("[DEBUG] Entrée dans main()\n");
     
@@ -449,12 +479,14 @@ if (!log_fp || !err_fp) {
                 } else if (buf[0] == 12 && n >= 11) {
                     // CODE 12 reçu : vente terminée
                     uint32_t numv;
-                    uint16_t id, gagnant;
+                    uint16_t gagnant;
                     uint32_t prix;
-                    memcpy(&id, buf+1, 2); id = ntohs(id);
+                    // L'ID du gagnant est aux octets 1-2
+                    memcpy(&gagnant, buf+1, 2); gagnant = ntohs(gagnant);
+                    // Le numéro de vente est aux octets 3-6
                     memcpy(&numv, buf+3, 4); numv = ntohl(numv);
+                    // Le prix est aux octets 7-10
                     memcpy(&prix, buf+7, 4); prix = ntohl(prix);
-                    memcpy(&gagnant, buf+11, 2); gagnant = ntohs(gagnant);
                     
                     // Marquer la vente comme inactive dans notre liste locale
                     for (int i = 0; i < nb_ventes_actives; ++i) {
@@ -462,18 +494,36 @@ if (!log_fp || !err_fp) {
                             ventes_actives[i].code12_envoye = true;
                             ventes_actives[i].active = false; // Marquer comme inactive
                             ventes_actives[i].derniere_activite = time(NULL);
+                            // Mettre à jour l'ID du meilleur enchérisseur avec l'ID du gagnant reçu
+                            ventes_actives[i].id_meilleur_encherisseur = gagnant;
                             printf("[INFO] Vente NUMV=%u terminée, prix final=%u, gagnant=%u\n", 
                                    numv, prix, gagnant);
                             break;
                         }
                     }
-                } else if (buf[0] == 5 && n >= 1) {
+                } else if (buf[0] == 5) {
                     // CODE 5 reçu : ping d'un pair
-                    // Mettre à jour le last_seen du pair qui nous a pingé
-                    Peer *p = peerlist_find_by_addr(&peerlist, &src);
-                    if (p != NULL) {
-                        p->last_seen = time(NULL);
-                        verbose_printf("[PING] Reçu de pair ID=%u\n", p->id);
+                    // Accepter les pings au format court (1 octet) ou complet (7 octets)
+                    if (n >= 1) {
+                        // Extraire l'ID du pair qui a envoyé le ping (si format complet)
+                        uint32_t ping_id = 0;
+                        if (n >= 7) {
+                            // Format complet : extraire l'ID aux octets 1-4
+                            memcpy(&ping_id, buf+1, 4);
+                            ping_id = ntohl(ping_id);
+                            if (mode_verbeux) {
+                                verbose_printf("[PING] Reçu de pair ID=%u (format complet)\n", ping_id);
+                            }
+                        }
+                        
+                        // Mettre à jour le last_seen du pair qui nous a pingé
+                        Peer *p = peerlist_find_by_addr(&peerlist, &src);
+                        if (p != NULL) {
+                            p->last_seen = time(NULL);
+                            if (mode_verbeux) {
+                                verbose_printf("[PROTO] Activité du pair ID=%u mise à jour\n", p->id);
+                            }
+                        }
                     }
                 } else if (buf[0] == 13 && n >= 3) {
                     // CODE 13 reçu : départ volontaire d'un pair
@@ -491,6 +541,11 @@ if (!log_fp || !err_fp) {
                 } else if (buf[0] == 18 && n >= 3) {
                     // CODE 18 reçu : notification de la disparition d'un pair non superviseur
                     handle_code18(buf, n, &src, &peerlist);
+                } else if (buf[0] == 3 && n < 7) {
+                    // Ignorer les messages CODE 3 malformés (probablement des fragments)
+                    if (mode_verbeux) {
+                        verbose_printf("[RECU] Message CODE 3 malformé ignoré (longueur=%zd)\n", n);
+                    }
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
                 }
@@ -613,6 +668,9 @@ if (FD_ISSET(0, &readfds)) {
         printf("[SUPERVISOR] Je suis superviseur de cette vente\n");
         
         log_info("[ENVOYE] START envoyé pour '%s' au prix initial de %d\n", nom_produit, prix);
+        
+        // Rafraîchir l'activité après la commande START
+        refresh_activity();
 
     } else if (strncmp(cmd_upper, "BID", 3) == 0) {
         // Vérifier si JOIN a été effectué
@@ -643,6 +701,9 @@ if (FD_ISSET(0, &readfds)) {
         
         broadcast_bid(udp_sock, mon_id, numv, prix);
         log_info("[ENVOYE] BID envoyé\n");
+        
+        // Rafraîchir l'activité après la commande BID
+        refresh_activity();
 
     } else if (strncmp(cmd_upper, "SHOW", 4) == 0) {
         // Vérifier si JOIN a été effectué
@@ -670,6 +731,9 @@ if (FD_ISSET(0, &readfds)) {
         if (nb_affichees == 0) {
             printf("Aucune enchère active.\n");
         }
+        
+        // Rafraîchir l'activité après la commande SHOW
+        refresh_activity();
 
     } else if (strncmp(cmd_upper, "QUIT", 4) == 0) {
         // Envoyer un message CODE 13 pour informer les autres pairs que nous quittons volontairement

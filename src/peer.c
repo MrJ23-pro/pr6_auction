@@ -10,14 +10,34 @@
 
 // Variables externes déclarées dans main.c
 extern uint32_t mon_id;
+extern int mon_tcp_port;
 extern int mode_verbeux;
 
 // Envoie un PING (CODE 5) à un pair
 void peer_send_ping(int udp_sock, Peer *p) {
-    uint8_t msg[1] = {5}; // Utiliser CODE 5 pour les pings
-    sendto(udp_sock, msg, 1, 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
+    // Créer un message complet pour le ping (avec ID)
+    uint8_t buffer[7] = {0}; // Code (1) + ID (4) + Port (2)
+    
+    // Remplir le buffer avec les données du message
+    buffer[0] = 5; // CODE 5 pour les pings
+    
+    // Convertir l'ID en format réseau (big-endian)
+    uint32_t id_network = htonl(mon_id);
+    memcpy(buffer + 1, &id_network, sizeof(id_network));
+    
+    // Convertir le port en format réseau (big-endian)
+    uint16_t port_network = htons(mon_tcp_port);
+    memcpy(buffer + 5, &port_network, sizeof(port_network));
+    
+    // Envoyer le message
+    sendto(udp_sock, buffer, sizeof(buffer), 0, (struct sockaddr*)&(p->addr), sizeof(p->addr));
+    
+    // Mettre à jour le timestamp du dernier ping
     p->last_ping = time(NULL);
-    // verbose_printf("[PING] Envoyé à pair ID=%u, port=%u\n", p->id, p->port);
+    
+    if (mode_verbeux) {
+        verbose_printf("[PING] Envoyé à pair ID=%u (format complet)\n", p->id);
+    }
 }
 
 // Marque un pair comme inactif et vérifie s'il est superviseur d'une vente
