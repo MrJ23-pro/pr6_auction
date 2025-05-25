@@ -593,3 +593,95 @@ Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
 [RECU] Enchère acceptée (CODE 10)
 [RECU] Enchère acceptée (CODE 10)
 [RECU] Enchère acceptée (CODE 10)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=24912 ajouté à la liste (port=38079)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=55550 ajouté à la liste (port=42209)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[ENVOYE] START envoyé pour 'cas' au prix initial de 100
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=45196 ajouté à la liste (port=42065)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=8758 ajouté à la liste (port=34573)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[ENVOYE] START envoyé pour 'cadaf' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=43948 ajouté à la liste (port=40551)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[PEER] Pair ID=24138 ajouté à la liste (port=35497)
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fe80::3709:3c0:7d18:49ea
+[ENVOYE] START envoyé pour 'cas' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] START envoyé pour 'cas' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] START envoyé pour 'mac' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)

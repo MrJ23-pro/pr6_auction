@@ -313,7 +313,6 @@ if (!log_fp || !err_fp) {
             }
             
             if (n > 0) {
-                verbose_printf("[PROTO] handle_peer_protocol appelé\n");
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 // --- Gestion consensus (messages signés)
@@ -361,7 +360,7 @@ if (!log_fp || !err_fp) {
                         vente.id_meilleur_encherisseur = 0;
                         vente.active = 1;
                         vente.derniere_activite = time(NULL);
-                        vente.duree_expiration = 30;
+                        vente.duree_expiration = 60;
                         vente.code11_envoye = false;
                         vente.code12_envoye = false;
                         // Utiliser le nom du produit reçu ou générer un nom par défaut si vide
