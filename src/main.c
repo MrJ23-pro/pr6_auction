@@ -535,7 +535,7 @@ if (!log_fp || !err_fp) {
                     if (n >= 7) {
                         handle_code17(buf, n, &src);
                     } else {
-                        verbose_printf("[RECU] Message CODE 17 trop court (len=%zd)\n", n);
+                        // verbose_printf("[RECU] Message CODE 17 trop court (len=%zd)\n", n);
                     }
                 } else if (buf[0] == 18 && n >= 3) {
                     // CODE 18 reçu : notification de la disparition d'un pair non superviseur
@@ -543,7 +543,7 @@ if (!log_fp || !err_fp) {
                 } else if (buf[0] == 3 && n < 7) {
                     // Ignorer les messages CODE 3 malformés (probablement des fragments)
                     if (mode_verbeux) {
-                        verbose_printf("[RECU] Message CODE 3 malformé ignoré (longueur=%zd)\n", n);
+                        // verbose_printf("[RECU] Message CODE 3 malformé ignoré (longueur=%zd)\n", n);
                     }
                 } else {
                     verbose_printf("[RECU] Message inconnu (code=%d, len=%zd)\n", buf[0], n);
