@@ -3,6 +3,8 @@
 
 #define ENCHERES_IPV6 "ff15::1"
 #define ENCHERES_PORT 12345
+#define T3_TIMEOUT 15 
+
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -48,6 +50,7 @@ void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix);
 void handle_code_11(const unsigned char *msg, size_t msg_len);
 void handle_code_12(const unsigned char *msg, size_t msg_len);
 void superviseur_check_fin_vente();
+bool est_superviseur_actif(uint16_t id);
 
 #endif // AUCTION_H
 

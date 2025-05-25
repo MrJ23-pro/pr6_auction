@@ -583,6 +583,10 @@ if (FD_ISSET(0, &readfds)) {
             log_info("Usage: START \"Nom du produit\" <prix>\n");
             continue;
         }
+        if (est_superviseur_actif(mon_id)) {
+    printf("[ERREUR] Vous êtes déjà superviseur d'une enchère active. Vous ne pouvez pas en créer une nouvelle.\n");
+    continue;
+}
         
         // Création d'une nouvelle enchère
         // Le numéro de vente sera généré par broadcast_auction_start
@@ -598,7 +602,7 @@ if (FD_ISSET(0, &readfds)) {
         vente.id_meilleur_encherisseur = 0;
         vente.active = true;
         vente.derniere_activite = time(NULL);
-        vente.duree_expiration = 30;
+        vente.duree_expiration = T3_TIMEOUT;
         vente.code11_envoye = false;
         vente.code12_envoye = false;
         strcpy(vente.nom_produit, nom_produit);

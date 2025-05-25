@@ -510,3 +510,86 @@ Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
 [RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
 [RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
 [PEER] Pair ID=14452 ajouté à la liste (port=33741)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[PEER] Pair ID=145978 ajouté à la liste (port=12544)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[PEER] Pair ID=145978 ajouté à la liste (port=12544)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[PEER] Pair ID=145978 ajouté à la liste (port=12544)
+[ENVOYE] START envoyé pour 'macbook' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[PEER] Pair ID=145978 ajouté à la liste (port=12544)
+[ENVOYE] START envoyé pour 'mabokk' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[PEER] Pair ID=145978 ajouté à la liste (port=12544)
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+-> Découverte du réseau (JOIN)...
+Message CODE 3 envoyé (JOIN) + relance CODE 4 armée
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Découverte reçue (JOIN, CODE 3) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[RECU] Réponse à JOIN reçue (CODE 4) depuis fdc7:9dd5:2c66:be86:4849:43ff:fe49:79bf
+[PEER] Pair ID=145978 ajouté à la liste (port=12544)
+[ENVOYE] START envoyé pour 'mac' au prix initial de 100
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[ENVOYE] BID envoyé
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)
+[RECU] Enchère acceptée (CODE 10)

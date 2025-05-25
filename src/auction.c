@@ -44,7 +44,6 @@ int nb_ventes_actives = 0;
 
 // ================== GESTION FIN DE VENTE (CODE 11/12) ==================
 
-#define T3_TIMEOUT 30 // Par défaut, t3=30s
 
 // Prototypes internes
 void send_code_11(uint16_t id_superviseur, uint32_t numv, uint32_t prix);
@@ -177,6 +176,23 @@ void send_code_12(uint16_t id_gagnant, uint32_t numv, uint32_t prix) {
     close(sock);
     
     if (mode_verbeux) verbose_printf("[CODE12] Vente terminée NUMV=%u, PRIX=%u, GAGNANT=%u\n", numv, prix, id_gagnant);
+}
+bool est_superviseur_actif(uint16_t id) {
+    // Vérifier dans la liste des superviseurs
+    for (int i = 0; i < nb_superviseurs; ++i) {
+        if (superviseurs[i].id == id && superviseurs[i].occupe) {
+            return true;
+        }
+    }
+    
+    // Vérifier également dans la liste des ventes actives
+    for (int i = 0; i < nb_ventes_actives; ++i) {
+        if (ventes_actives[i].active && ventes_actives[i].id_superviseur == id) {
+            return true;
+        }
+    }
+    
+    return false;
 }
 
 // Handler réception CODE 11
