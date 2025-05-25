@@ -343,7 +343,6 @@ if (!log_fp || !err_fp) {
             }
             
             if (n > 0) {
-                verbose_printf("[PROTO] handle_peer_protocol appelé\n");
                 // Gestion protocoles pairs (PING/ACK/INACTIF)
                 handle_peer_protocol(udp_sock, &peerlist, buf, n, &src);
                 // --- Gestion consensus (messages signés)

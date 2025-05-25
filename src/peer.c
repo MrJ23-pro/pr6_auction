@@ -36,7 +36,7 @@ void peer_send_ping(int udp_sock, Peer *p) {
     p->last_ping = time(NULL);
     
     if (mode_verbeux) {
-        verbose_printf("[PING] Envoyé à pair ID=%u (format complet)\n", p->id);
+        // verbose_printf("[PING] Envoyé à pair ID=%u (format complet)\n", p->id);
     }
 }
 

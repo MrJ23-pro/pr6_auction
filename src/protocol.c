@@ -13,7 +13,7 @@ void handle_peer_protocol(int udp_sock, PeerList *peerlist, unsigned char *buf, 
     if (buf[0] == 16) { // PING reçu
         uint8_t ack[1] = {17};
         sendto(udp_sock, ack, 1, 0, (struct sockaddr*)src, sizeof(*src));
-        verbose_printf("[PROTO] PING reçu, ACK envoyé\n");
+        
     } else if (buf[0] == 17) { // ACK reçu
         Peer *p = peerlist_find_by_addr(peerlist, src);
         if (p) {
